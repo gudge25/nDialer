@@ -84,13 +84,13 @@ services:
       # CELERY_ACCEPT_CONTENT includes pickle (settings.py); celery refuses
       # to run as root with pickle enabled unless this is set.
       C_FORCE_ROOT: "1"
-    command: ["python", "manage.py", "celery", "worker", "-l", "info", "--without-mingle", "--autoscale=10,2"]
+    command: ["python", "manage.py", "celery", "worker", "-l", "warning", "--without-mingle", "--autoscale=10,2"]
 
   celery_beat:
     <<: *app-image
     environment:
       RUN_MIGRATIONS: "false"
-    command: ["python", "manage.py", "celery", "beat", "-l", "info"]
+    command: ["python", "manage.py", "celery", "beat", "-l", "warning"]
 
   nginx:
     image: nginx:1.25-alpine
