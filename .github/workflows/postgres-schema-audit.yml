@@ -56,6 +56,7 @@ jobs:
       POSTGRES_DB: newfies
       POSTGRES_USER: newfies
       POSTGRES_PASSWORD: ci-only-password
+      PGPASSWORD: ci-only-password
       REDIS_HOST: redis
 
     steps:
@@ -120,6 +121,7 @@ jobs:
 
       - name: Run read-only PostgreSQL schema audit
         run: |
+          set -eu
           mkdir -p /tmp/postgres-audit
           {
             echo "Commit: $GITHUB_SHA"
@@ -144,9 +146,11 @@ jobs:
             else
               echo "south_migrationhistory is absent in this fresh Django-migrations database."
             fi
-          } 2>&1 | tee /tmp/postgres-audit/postgres-schema-audit.txt
+          } > /tmp/postgres-audit/postgres-schema-audit.txt 2>&1
+          cat /tmp/postgres-audit/postgres-schema-audit.txt
 
       - name: Upload PostgreSQL audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: postgres-schema-audit-${{ github.sha }}
