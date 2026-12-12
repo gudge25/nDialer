@@ -1,0 +1,70 @@
+# URL routing migration inventory
+
+Inspected on 2026-12-12 from the modernization branch. This document records the current routing structure before any URLconf rewrite. It is not a proposed new URL design and does not change application behavior.
+
+## Root URLconf
+
+The root URLconf is `newfies/newfies_dialer/urls.py` (`ROOT_URLCONF = 'newfies_dialer.urls'`).
+
+It currently assembles routes in this order:
+
+1. Direct root routes: `^logout/$`, admin, i18n, JavaScript catalog, admin-tools, static serving, the configured Dajaxice endpoint, and `^accounts/`.
+2. Debug Toolbar route `^__debug__/`, conditional on `settings.DEBUG`.
+3. Imported URL lists appended in order: API, agent API, appointment, frontend, dialer contact, campaign, CDR, DNC, user profile, survey, audio, frontend notifications, then SMS.
+4. A final media-serving regex built from `settings.MEDIA_URL`.
+
+The accounts include currently mounts four explicit auth routes (login, logout, password change, password-change-done) and then includes `registration.backends.default.urls`. Do not simplify this block without checking the registration package's actual URL set and the project's self-registration/password-reset security policy.
+
+The root URLconf still uses `patterns()`, legacy string-based view references, `django.core.urlresolvers.reverse_lazy`, and legacy static-serving imports. The Dajaxice route is generated from `dajaxice_config.dajaxice_url`, so it is not a fixed literal prefix.
+
+## Imported URL modules
+
+| Module | Current form / notes |
+|---|---|
+| `newfies/frontend/urls.py` | Already uses a Python list and callable views with `url()`; includes index, login, logout, dashboard and related frontend paths. |
+| `newfies/apirest/urls.py` | Uses `patterns()`; custom REST endpoints plus a DRF router under `^rest-api/`, and browsable API auth under `^api-auth/`. |
+| `newfies/agent/api_urls.py` | Uses `patterns()`; agent router, browsable API auth, queue-status endpoint and token-auth endpoint. |
+| `newfies/appointment/urls.py` | Uses `patterns()` and string-based view names; named calendar, calendar-user, calendar-setting, event and alarm routes. |
+| `newfies/dialer_contact/urls.py` | Uses `patterns()` and string-based view names; phonebook/contact routes. |
+| `newfies/dialer_campaign/urls.py` | Uses `patterns()` and string-based view names; campaign routes. |
+| `newfies/dialer_cdr/urls.py` | Uses `patterns()` and string-based view names; call-report routes. |
+| `newfies/dialer_audio/urls.py` | Uses `patterns()` and string-based view names; audio routes. |
+| `newfies/dnc/urls.py` | Uses `patterns()` and string-based view names; DNC routes. |
+| `newfies/survey/urls.py` | Uses `patterns()` and string-based view names; survey routes. |
+| `newfies/user_profile/urls.py` | Uses `patterns()` and string-based view names; user profile route. |
+| `newfies/mod_sms/urls.py` | Uses `patterns()` and string-based view names; SMS routes. |
+| `newfies/dialer_gateway/urls.py` | Defines an empty `patterns()` list. |
+| `newfies/dialer_settings/urls.py` | Defines an empty `patterns()` list. |
+| `newfies/agent/urls.py` | Exists but is not imported by the root URLconf (the import is commented out). |
+| `newfies/callcenter/urls.py` | Exists but is not imported by the root URLconf (the import is commented out). |
+
+The root URLconf imports `frontend_notification.urls`; its actual contents must be checked as part of the full route extraction before editing. The search inventory did not return it as a `urlpatterns` match.
+
+## Existing test/CI baseline
+
+- `.github/workflows/build.yml` runs the legacy application test suite in a Python 2.7 container and sets `DJANGO_SETTINGS_MODULE=newfies_dialer.settings_test`.
+- The workflow installs legacy dependencies and starts Redis inside the job container before running `pytest newfies/ -v -s`.
+- `.travis.yml` is also Python 2.7 / Django 1.7-era configuration and runs only the appointment test module.
+- Existing app-level tests are present, but the inspected search did not identify a dedicated URL contract suite that snapshots route resolution, reverse names, namespaces, or include order.
+- Test settings have historically used SQLite. A route test can run on SQLite, but API/database behavior still needs separate PostgreSQL validation.
+
+## Migration hazards
+
+- Preserve include order: earlier regexes can shadow later, more specific routes.
+- Preserve regex behavior, including trailing slashes, capture group names, accepted ID formats, and greedy `(.+)` patterns.
+- Preserve route names and duplicate names exactly until callers/templates are audited. Several API routes deliberately reuse a name for multiple parameterized patterns.
+- Preserve the router prefixes, basename behavior, and browsable API authentication paths.
+- Keep the disabled `agent/urls.py` and `callcenter/urls.py` disabled unless activation is explicitly intended and separately reviewed.
+- Preserve dynamic Dajaxice URL configuration and conditional Debug Toolbar behavior.
+- Review static/media serving separately; do not casually carry development-serving patterns into production.
+- Verify auth/registration endpoints and password-reset behavior before replacing the accounts include.
+
+## Safe migration procedure
+
+1. Build an executable route contract against the current Django 1.7 environment: enumerate resolved regexes, names, namespaces, callbacks and defaults from the root resolver.
+2. Add explicit `resolve()` / `reverse()` assertions for critical user-facing, API, agent and auth paths, including representative numeric and non-numeric captures.
+3. Convert URL modules in bounded groups, replacing string views with callables and `patterns()/url()` with `path()/re_path()` as appropriate.
+4. Compare old and new resolver snapshots. Any route addition, removal, precedence change, name change or capture change must be explained.
+5. Run the existing application tests, then PostgreSQL-backed API and dialer integration tests.
+
+No URLconf files were modified in this inventory step.
