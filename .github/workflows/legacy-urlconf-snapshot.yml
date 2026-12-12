@@ -1,0 +1,106 @@
+name: Legacy URLconf Snapshot
+
+on:
+  push:
+    branches:
+      - "modernization/python3-django52"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: legacy-urlconf-snapshot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    name: Export Django 1.7 URL routes
+    runs-on: ubuntu-latest
+    container:
+      image: python:2.7
+    timeout-minutes: 30
+
+    env:
+      PYTHONPATH: newfies
+      DJANGO_SETTINGS_MODULE: newfies_dialer.settings_docker
+      # CI-only values. No production secrets or database are used.
+      DJANGO_SECRET_KEY: legacy-urlconf-snapshot-ci-only-not-for-production
+      DJANGO_DEBUG: "false"
+      ALLOW_SELF_REGISTRATION: "false"
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_DB: urlconf_snapshot
+      POSTGRES_USER: urlconf_snapshot
+      POSTGRES_PASSWORD: urlconf_snapshot
+      REDIS_HOST: 127.0.0.1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Show legacy runtime
+        run: |
+          python --version
+          pip --version
+
+      - name: Install system dependencies
+        run: |
+          sed -i \
+            -e 's|deb.debian.org/debian |archive.debian.org/debian |g' \
+            -e 's|security.debian.org/debian-security|archive.debian.org/debian-security|g' \
+            -e '/buster-updates/d' \
+            /etc/apt/sources.list
+          echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential git libpq-dev libjpeg-dev zlib1g-dev \
+            libxml2-dev libxslt1-dev libffi-dev libssl-dev flite
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Install legacy Python requirements
+        run: |
+          pip install --no-cache-dir psycopg2-binary==2.8.6 six==1.9.0
+          grep -v '^psycopg2==' requirements/basic.txt > /tmp/basic-ci.txt
+          pip install --no-cache-dir -r /tmp/basic-ci.txt
+          sed -e 's#git+http://github.com/pinax/django-mailer#git+http://github.com/pinax/django-mailer@1.2.6#' \
+            requirements/django.txt > /tmp/django-ci.txt
+          pip install --no-cache-dir -r /tmp/django-ci.txt
+          pip install --no-cache-dir --no-deps six==1.9.0 django-qsstats-magic==0.7.2
+
+      - name: Apply legacy runtime shim
+        run: |
+          printf 'import uuid\nif not hasattr(uuid, "_uuid_generate_random"):\n    uuid._uuid_generate_random = None\n' \
+            > /usr/local/lib/python2.7/site-packages/sitecustomize.py
+
+      - name: Prepare Docker settings module
+        run: |
+          # The production Docker image copies this file into the Django
+          # project package. Reproduce that layout without building FreeSWITCH.
+          cp docker/settings_docker.py newfies/newfies_dialer/settings_docker.py
+          test -f newfies/newfies_dialer/settings_docker.py
+
+      - name: Export active URL resolver tree
+        run: |
+          python scripts/modernization/dump_urlconf.py \
+            --settings newfies_dialer.settings_docker \
+            --output /tmp/urlconf-before.json
+          python - <<'PY'
+          import json
+          with open('/tmp/urlconf-before.json') as stream:
+              snapshot = json.load(stream)
+          count = snapshot.get('route_count', 0)
+          if count <= 0:
+              raise SystemExit('URLconf snapshot is empty; refusing to publish it')
+          print('Captured %d active URL patterns' % count)
+          print('Root URLconf: %s' % snapshot.get('root_urlconf'))
+          PY
+
+      - name: Upload URLconf snapshot
+        uses: actions/upload-artifact@ea8dad3d1a4b7a5a9a9c5e1b5b2b1f6b6b8c5a5 # v4.6.2
+        with:
+          name: legacy-urlconf-before-${{ github.sha }}
+          path: /tmp/urlconf-before.json
+          if-no-files-found: error
+          retention-days: 30
