@@ -1,0 +1,93 @@
+#!/usr/bin/env python
+"""
+Executable route contract checks for the legacy Django 1.7 URLconf.
+
+Run in the legacy app environment:
+    PYTHONPATH=newfies \
+    DJANGO_SETTINGS_MODULE=newfies_dialer.settings_docker \
+        python scripts/modernization/test_url_contract.py
+
+These tests intentionally assert externally visible paths and names, not
+implementation details of individual views. Keep this baseline stable while
+migrating URL modules; explain intentional contract changes explicitly.
+"""
+
+from __future__ import print_function
+
+import os
+import unittest
+
+
+os.environ.setdefault(
+    'DJANGO_SETTINGS_MODULE',
+    'newfies_dialer.settings_docker')
+
+import django
+if hasattr(django, 'setup'):
+    django.setup()
+
+from django.core.urlresolvers import resolve, reverse
+
+
+class LegacyUrlContractTests(unittest.TestCase):
+
+    def assert_resolves(self, path, expected_name=None, expected_kwargs=None):
+        match = resolve(path)
+        self.assertEqual(
+            match.url_name, expected_name,
+            'Unexpected URL name for %s: %r' % (path, match.url_name))
+        if expected_kwargs is not None:
+            self.assertEqual(match.kwargs, expected_kwargs)
+        return match
+
+    def test_frontend_and_authentication_routes(self):
+        self.assert_resolves('/', 'index')
+        self.assert_resolves('/accounts/login/', 'auth_login')
+        self.assert_resolves(
+            '/accounts/password/change/', 'auth_password_change')
+        self.assert_resolves(
+            '/accounts/password/change/done/',
+            'auth_password_change_done')
+
+    def test_campaign_contact_and_cdr_routes(self):
+        # These legacy patterns intentionally have no route names.
+        self.assert_resolves('/campaign/', None)
+        self.assert_resolves('/campaign/123/', None)
+        self.assert_resolves('/phonebook/', None)
+        self.assert_resolves('/voipcall_report/', None)
+
+    def test_module_routes(self):
+        self.assert_resolves('/module/calendar/', 'calendar_list')
+        self.assert_resolves('/module/audio/', None)
+        self.assert_resolves('/module/dnc_list/', None)
+        self.assert_resolves('/module/survey/', None)
+        self.assert_resolves('/sms_dashboard/', None)
+
+    def test_agent_and_rest_api_routes(self):
+        self.assert_resolves(
+            '/agent-rest-api/agent-queue-status/123/',
+            'agent_queue_status',
+            {'agent_id': '123'})
+        self.assert_resolves('/rest-api/subcampaign/', 'subscriber_campaign')
+        self.assert_resolves('/rest-api/bulkcontact/', 'bulk_contact')
+        # The DRF router root is part of the public API surface.
+        self.assert_resolves('/rest-api/', 'api-root')
+
+    def test_named_routes_reverse_to_expected_paths(self):
+        expected = (
+            ('index', {}, '/'),
+            ('auth_login', {}, '/accounts/login/'),
+            ('auth_password_change', {}, '/accounts/password/change/'),
+            ('calendar_list', {}, '/module/calendar/'),
+            ('agent_queue_status', {'agent_id': 123},
+             '/agent-rest-api/agent-queue-status/123/'),
+            ('bulk_contact', {}, '/rest-api/bulkcontact/'),
+        )
+        for name, kwargs, path in expected:
+            self.assertEqual(
+                reverse(name, kwargs=kwargs), path,
+                'Unexpected reverse() result for %s' % name)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
