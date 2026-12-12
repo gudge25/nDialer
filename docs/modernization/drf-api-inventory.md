@@ -120,3 +120,48 @@ Do not change these endpoints as a mechanical framework port. First agree and re
 5. Whether the `Subscriber.agent` relation exists in any supported production schema.
 
 Then implement explicit `authentication_classes`, `permission_classes`, filtered querysets and server-side ownership assignment, with tests for anonymous, agent-self, agent-other, manager-own-team, manager-other-team and superuser cases. Keep any deliberate response-contract changes separately reviewed and documented.
+
+
+## Manager-facing API and data-ownership review
+
+A further pass traced the manager API viewsets, their serializers, and custom endpoints. The legacy API has some positive ownership controls that must be retained, alongside inconsistencies that should be treated as migration blockers.
+
+### Existing ownership controls to preserve
+
+- `CampaignViewSet.get_queryset()` returns all campaigns only for superusers; other users are filtered by `user=request.user`. `pre_save()` assigns campaign ownership server-side. The DRF 3 port must move this to `perform_create()` and retain the queryset filter.
+- `PhonebookViewSet.get_queryset()` scopes phonebooks to the current user except for superusers, and `pre_save()` assigns ownership. Preserve both.
+- `ContactViewSet.get_queryset()` scopes contacts through `phonebook__user=request.user` except for superusers. Its serializer restricts the writable phonebook relation to the current user's phonebooks.
+- `SubscriberListViewSet.get_queryset()` scopes subscribers through `campaign__user=request.user` except for superusers.
+- `CallrequestViewSet.get_queryset()` scopes call requests to `user=request.user` except for superusers; its create hook also assigns the user.
+- `AudioFileViewSet.get_queryset()` scopes audio files to the current user except for superusers. Its custom update explicitly fetches the object with `user=request.user`; create assigns `user=request.user`.
+- `EventViewSet.get_queryset()` scopes events to calendar users accessible through `get_calendar_user_id_list(request.user)`. The event serializer also limits creator, calendar and parent-event relations to that set.
+- `SubscriberPerCampaignList` checks campaign ownership for non-superusers and checks contact membership in one of the user's phonebooks before returning raw query results. Preserve these checks and correct the SQL/result mapping as a separately tested fix.
+
+### Additional findings and migration requirements
+
+| Area | Source-level observation | Required treatment |
+|---|---|---|
+| Authentication declarations | Several views declare `authentication = (...)` instead of DRF's `authentication_classes`. This occurs in manager endpoints including users, campaigns, phonebooks, contacts, call requests, audio, appointments and custom APIViews. | DRF ignores the misspelled attribute. Global defaults currently mask some cases. Declare explicit authentication classes in the port and test Basic, Session and Token behavior endpoint by endpoint. |
+| Model permission policy | Most manager viewsets combine `IsAuthenticated` with `CustomObjectPermissions`, whose method map requires model `view/add/change/delete` permissions. | Preserve this permission policy and verify all custom `view_*` permissions exist after Django migrations. Do not replace it with authentication-only access. |
+| Subscriber creation | `SubscriberViewSet` checks that the phonebook belongs to the caller and limits campaigns to the caller. It creates a contact and subscribers across selected campaigns, but does not explicitly declare `permission_classes`; the global default is relied on. | Add explicit authentication/permission policy. Use `request.data`. Wrap the compound operation in a transaction. Catch only expected duplicate/constraint exceptions; broad `except` can hide operational failures. |
+| Bulk contact | `BulkContactViewSet` checks phonebook ownership and account contact limits, but uses the misspelled `authentication` attribute and no explicit permission class. It creates contacts one by one and returns on the first duplicate, potentially after earlier rows were already committed. | Explicitly enforce permissions. Decide and test all-or-nothing vs partial-import semantics; use a transaction if all-or-nothing is intended. Preserve contact-limit checks and duplicate response behavior unless deliberately versioned. |
+| Audio upload | Custom create/update mutate `request.DATA` to inject conversion/channel/frequency settings and use a Django form with `request.FILES`. Update has an explicit owner lookup. | Move to mutable validated input or a dedicated form adapter; preserve multipart handling, server-controlled conversion settings, owner assignment, response shape and conversion behavior. |
+| Campaign serializer | Legacy serializer mutates `init_data`, uses `self.object`, and filters gateway, SMS gateway, DNC, phonebook, voicemail audio and content-type relations. The SMS gateway queryset is currently global (`SMS_Gateway.objects.all()`). | Port field construction/validation to DRF 3 without weakening related-object ownership. Review the global SMS gateway queryset against intended tenant policy; don't silently change its contract. |
+| Contact serializer | When converting a numeric phonebook ID to a URL, it calls `Phonebook.objects.get(pk=int(phonebook))` without owner filtering, although the actual relation field queryset is subsequently owner-filtered. | Keep the relation queryset as the authorization boundary; simplify the pre-processing without treating the unscoped existence lookup as authorization. |
+| Event custom actions | `update_last_child_status`, `get_list_child`, and `get_list_alarm` use `request.DATA` or custom serialization. They call `self.get_object()`, which relies on the event queryset scope. | Preserve route names, methods, payloads and object-scope checks. Explicitly declare `detail=True` and methods in DRF 3; test child/alarm outputs and status mutation. |
+| Subscriber-per-campaign raw SQL | Query values are interpolated into SQL strings. Current route converters constrain both IDs to digits, which limits direct injection through these URL parameters, but parameterized SQL is still required. The result mapping appears offset: selected columns are contact_id, last_attempt, count_attempt, completion_count_attempt, status, subscriber id, duplicate_contact, while response assigns status from index 3 and subscriber_id from index 4. The contact filter compares `duplicate_contact` to `contact_id`, although the parameter is validated as a Contact primary key. | Replace interpolation with placeholders and verify whether the filter should use contact primary key or phone value. Correct response indexes only with an explicit compatibility decision and regression fixtures; this may change existing client-visible data. |
+
+### Expanded regression matrix
+
+In addition to the earlier agent authorization tests, cover:
+
+- For each owner-scoped resource (campaign, phonebook, contact, subscriber, call request, audio file, event): owner, other tenant, superuser, and object-ID substitution.
+- Permission checks for GET/list, retrieve, POST, PUT/PATCH and DELETE, including the custom `view_*` model permissions.
+- Server-controlled ownership: clients cannot create or reassign another user's campaign, phonebook, audio file or call request by submitting a foreign user relation.
+- Cross-tenant related-object IDs for gateways, SMS gateways, phonebooks, DNC lists, audio files, calendar users and parent events.
+- Subscriber and bulk-contact imports: invalid phonebook, invalid JSON, duplicate contacts, duplicate subscribers, account limits, and database failure halfway through the batch.
+- Audio multipart upload/update, missing files, conversion settings, and attempts to update another user's file.
+- Appointment event custom actions: methods, route names, object ownership, empty child/alarm lists and status changes.
+- Subscriber-per-campaign output with multiple rows and known contact/subscriber IDs to detect the current positional mapping issue.
+
+Static review only: these findings describe checked source code and are not a claim that every route is exploitable in a deployed environment. Production middleware, global DRF settings, database migrations, and actual user/group permissions still need verification.
