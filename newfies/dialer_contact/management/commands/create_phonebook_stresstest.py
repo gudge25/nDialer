@@ -49,7 +49,7 @@ class Command(BaseCommand):
         if options.get('prefix'):
             prefix = options.get('prefix')
         else:
-            print 'Need a prefix'
+            print('Need a prefix')
             return False
 
         for l in range(0, 6):
@@ -58,12 +58,12 @@ class Command(BaseCommand):
                 pn_name = 'Phonebook-%d' % amount
                 obj_phonebook = Phonebook.objects.create(name=pn_name, user_id=user_id)
             except:
-                print "Can't create Phonebook"
+                print("Can't create Phonebook")
                 return False
 
             for k in range(1, int(amount) + 1):
                 if k % 1000 == 0:
-                    print "%d contacts created..." % k
+                    print("%d contacts created..." % k)
                 phonenumber = '' . join([choice("1234567890") for i in range(PHONENUMBER_LENGHT)])
 
                 # TODO: Use generate_series to speed up the contact creation
@@ -74,6 +74,6 @@ class Command(BaseCommand):
                         contact=phonenumber + prefix,
                         phonebook=obj_phonebook)
                 except IntegrityError:
-                    print "Error : Duplicate contact - %s" % phonenumber
+                    print("Error : Duplicate contact - %s" % phonenumber)
 
-            print "\nTotal contacts created : %(count)s" % {'count': amount}
+            print("\nTotal contacts created : %(count)s" % {'count': amount})
