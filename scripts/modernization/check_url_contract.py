@@ -51,17 +51,17 @@ class LegacyUrlContractTests(unittest.TestCase):
 
     def test_campaign_contact_and_cdr_routes(self):
         # These legacy patterns intentionally have no route names.
-        self.assert_resolves('/campaign/', None)
-        self.assert_resolves('/campaign/123/', None)
-        self.assert_resolves('/phonebook/', None)
-        self.assert_resolves('/voipcall_report/', None)
+        self.assert_resolves('/campaign/', 'dialer_campaign.views.campaign_list')
+        self.assert_resolves('/campaign/123/', 'dialer_campaign.views.campaign_change')
+        self.assert_resolves('/phonebook/', 'dialer_contact.views.phonebook_list')
+        self.assert_resolves('/voipcall_report/', 'dialer_cdr.views.voipcall_report')
 
     def test_module_routes(self):
         self.assert_resolves('/module/calendar/', 'calendar_list')
-        self.assert_resolves('/module/audio/', None)
-        self.assert_resolves('/module/dnc_list/', None)
-        self.assert_resolves('/module/survey/', None)
-        self.assert_resolves('/sms_dashboard/', None)
+        self.assert_resolves('/module/audio/', 'dialer_audio.views.audio_list')
+        self.assert_resolves('/module/dnc_list/', 'dnc.views.dnc_list')
+        self.assert_resolves('/module/survey/', 'survey.views.survey_list')
+        self.assert_resolves('/sms_dashboard/', 'mod_sms.views.sms_dashboard')
 
     def test_agent_and_rest_api_routes(self):
         self.assert_resolves(
