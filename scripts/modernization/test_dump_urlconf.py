@@ -44,7 +44,7 @@ class DumpUrlconfTests(unittest.TestCase):
             FakeResolver('^api/', [
                 FakePattern('^items/$', name='item-list',
                             callback=sample_view),
-                FakePattern('^items/(\\d+)/$', name='item-detail',
+                FakePattern('^items/([0-9]+)/$', name='item-detail',
                             callback=sample_view),
             ], namespace='v1', app_name='api'),
             FakePattern('^health/$', name='health', callback=sample_view),
@@ -54,85 +54,7 @@ class DumpUrlconfTests(unittest.TestCase):
 
         self.assertEqual(
             [route['regex'] for route in routes],
-            ['^api/items/)
-        self.assertEqual(
-            [route['order'] for route in routes],
-            [[0, 0], [0, 1], [1]])
-        self.assertEqual(routes[0]['namespaces'], ['v1'])
-        self.assertEqual(routes[0]['app_names'], ['api'])
-        self.assertEqual(routes[0]['name'], 'item-list')
-        self.assertEqual(routes[0]['callback'], 'test_dump_urlconf.sample_view')
-
-    def test_parent_and_leaf_defaults_are_preserved(self):
-        patterns = [FakeResolver(
-            '^api/', [FakePattern('^items/$', name='items',
-                                  callback=sample_view,
-                                  default_args={'format': 'json'})],
-            default_kwargs={'tenant': 'default'})]
-
-        route = list(dump_urlconf._walk(patterns))[0]
-
-        self.assertEqual(route['default_args'], {
-            'format': "'json'",
-            'tenant': "'default'",
-        })
-
-
-if __name__ == '__main__':
-    unittest.main()
-, '^api/items/(\\d+)/)
-        self.assertEqual(
-            [route['order'] for route in routes],
-            [[0, 0], [0, 1], [1]])
-        self.assertEqual(routes[0]['namespaces'], ['v1'])
-        self.assertEqual(routes[0]['app_names'], ['api'])
-        self.assertEqual(routes[0]['name'], 'item-list')
-        self.assertEqual(routes[0]['callback'], 'test_dump_urlconf.sample_view')
-
-    def test_parent_and_leaf_defaults_are_preserved(self):
-        patterns = [FakeResolver(
-            '^api/', [FakePattern('^items/$', name='items',
-                                  callback=sample_view,
-                                  default_args={'format': 'json'})],
-            default_kwargs={'tenant': 'default'})]
-
-        route = list(dump_urlconf._walk(patterns))[0]
-
-        self.assertEqual(route['default_args'], {
-            'format': "'json'",
-            'tenant': "'default'",
-        })
-
-
-if __name__ == '__main__':
-    unittest.main()
-, '^health/)
-        self.assertEqual(
-            [route['order'] for route in routes],
-            [[0, 0], [0, 1], [1]])
-        self.assertEqual(routes[0]['namespaces'], ['v1'])
-        self.assertEqual(routes[0]['app_names'], ['api'])
-        self.assertEqual(routes[0]['name'], 'item-list')
-        self.assertEqual(routes[0]['callback'], 'test_dump_urlconf.sample_view')
-
-    def test_parent_and_leaf_defaults_are_preserved(self):
-        patterns = [FakeResolver(
-            '^api/', [FakePattern('^items/$', name='items',
-                                  callback=sample_view,
-                                  default_args={'format': 'json'})],
-            default_kwargs={'tenant': 'default'})]
-
-        route = list(dump_urlconf._walk(patterns))[0]
-
-        self.assertEqual(route['default_args'], {
-            'format': "'json'",
-            'tenant': "'default'",
-        })
-
-
-if __name__ == '__main__':
-    unittest.main()
-])
+            ['^api/items/$', '^api/items/([0-9]+)/$', '^health/$'])
         self.assertEqual(
             [route['order'] for route in routes],
             [[0, 0], [0, 1], [1]])
