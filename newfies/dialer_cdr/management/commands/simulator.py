@@ -71,7 +71,7 @@ def create_contact_subscriber(campaign, phonebook_id, agent_id):
     length = 10
     chars = "1234567890"
     phonenumber = '' . join([choice(chars) for i in range(length)])
-    print "phonenumber => %s" % phonenumber
+    print("phonenumber => %s" % phonenumber)
 
     faker = Factory.create()
     faker.name()
@@ -89,11 +89,11 @@ def create_contact_subscriber(campaign, phonebook_id, agent_id):
             country=faker.countryCode(),
             description=faker.text())
     except IntegrityError:
-        print "Duplicate contact!"
+        print("Duplicate contact!")
         return False
 
     try:
-        print "created contact=>%s (%d)" % (str(new_contact), new_contact.id)
+        print("created contact=>%s (%d)" % (str(new_contact), new_contact.id))
 
         # When contact is created a subscriber is created automatically
 
@@ -105,7 +105,7 @@ def create_contact_subscriber(campaign, phonebook_id, agent_id):
         subscriber.save()
 
     except IntegrityError:
-        print "Cannot find subscriber!"
+        print("Cannot find subscriber!")
         return False
 
     try:
@@ -126,10 +126,10 @@ def create_contact_subscriber(campaign, phonebook_id, agent_id):
             callstate=AGENT_CALLSTATE_TYPE.agent_offering,
         )
 
-        print "new_call_agent: " + str(call_agent)
+        print("new_call_agent: " + str(call_agent))
 
     except IntegrityError:
-        print "Duplicate callrequest!"
+        print("Duplicate callrequest!")
         raise
         return False
 
@@ -195,7 +195,7 @@ def scenario_1(campaign, phonebook_id, agent_id):
     time2sleep = 15
 
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
 
     time.sleep(time2wrapup)
 
@@ -203,14 +203,14 @@ def scenario_1(campaign, phonebook_id, agent_id):
     call_agent.callstate = AGENT_CALLSTATE_TYPE.bridge_agent_start
     call_agent.save()
 
-    print "delay : %s sec" % str(time2sleep)
+    print("delay : %s sec" % str(time2sleep))
     time.sleep(time2sleep)
     # When a subscriber finish the call with the agent
     # callrequest is removed from CallAgent
     call_agent.delete()
 
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
 
     time.sleep(time2wrapup)
 
@@ -218,7 +218,7 @@ def scenario_1(campaign, phonebook_id, agent_id):
     call_agent.callstate = AGENT_CALLSTATE_TYPE.bridge_agent_start
     call_agent.save()
 
-    print "delay : %s sec" % str(time2sleep)
+    print("delay : %s sec" % str(time2sleep))
     time.sleep(time2sleep)
     # When a subscriber finish the call with the agent
     # callrequest is removed from CallAgent
@@ -237,21 +237,21 @@ def scenario_2(campaign, phonebook_id, agent_id):
     # Step 1 (for the first 20 seconds : 0-20 secs)
     # - Create contact (5 secs: agent_offering, then during 15 secs bridge_agent_start)
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
     time.sleep(time2wrapup)
 
     call_agent = CallAgent.objects.get(pk=data['call_agent_id'])
     call_agent.callstate = AGENT_CALLSTATE_TYPE.bridge_agent_start
     call_agent.save()
 
-    print "delay : %s sec" % str(time2sleep)
+    print("delay : %s sec" % str(time2sleep))
     time.sleep(time2sleep)
     call_agent.delete()
 
     # Step 2 (for the first 20 seconds : 0-20 secs)
     # - Create contact (5 secs: agent_offering) but no bridge_agent_start
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
     time.sleep(time2wrapup)
 
     call_agent = CallAgent.objects.get(pk=data['call_agent_id'])
@@ -262,41 +262,41 @@ def scenario_2(campaign, phonebook_id, agent_id):
     # Step 3 (for the first 20 seconds : 0-20 secs)
     # - Create contact (5 secs: agent_offering, then during 15 secs bridge_agent_start)
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
     time.sleep(time2wrapup)
 
     call_agent = CallAgent.objects.get(pk=data['call_agent_id'])
     call_agent.callstate = AGENT_CALLSTATE_TYPE.bridge_agent_start
     call_agent.save()
 
-    print "delay : %s sec" % str(time2sleep)
+    print("delay : %s sec" % str(time2sleep))
     time.sleep(time2sleep)
     call_agent.delete()
 
     # Step 4 (for the first 20 seconds : 0-20 secs)
     # - Create contact (5 secs: agent_offering, then during 1 secs bridge_agent_start)
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
     time.sleep(time2wrapup)
 
     call_agent = CallAgent.objects.get(pk=data['call_agent_id'])
     call_agent.callstate = AGENT_CALLSTATE_TYPE.bridge_agent_start
     call_agent.save()
 
-    print "delay : %s sec" % str(1)
+    print("delay : %s sec" % str(1))
     time.sleep(1)
     call_agent.delete()
 
     # Step 5 (for the first 20 seconds : 0-20 secs)
     # - Create contact (5 secs: agent_offering, then during 15 secs bridge_agent_start)
     data = create_contact_subscriber(campaign, phonebook_id, agent_id)
-    print Callrequest.objects.get(pk=data['new_callrequest_id'])
+    print(Callrequest.objects.get(pk=data['new_callrequest_id']))
     time.sleep(time2wrapup)
 
     call_agent = CallAgent.objects.get(pk=data['call_agent_id'])
     call_agent.callstate = AGENT_CALLSTATE_TYPE.bridge_agent_start
     call_agent.save()
 
-    print "delay : %s sec" % str(time2sleep)
+    print("delay : %s sec" % str(time2sleep))
     time.sleep(time2sleep)
     call_agent.delete()
