@@ -40,6 +40,22 @@ The root URLconf still uses `patterns()`, legacy string-based view references, `
 
 The root URLconf imports `frontend_notification.urls`; its actual contents must be checked as part of the full route extraction before editing. The search inventory did not return it as a `urlpatterns` match.
 
+## Resolver snapshot utility
+
+Added `scripts/modernization/dump_urlconf.py`. It is deliberately compatible with Python 2.7 / Django 1.7 so it can be run in the current legacy application environment before any URLconf changes. It walks the active resolver tree in order and records each leaf route's combined regex, route name, callback, namespace/app-name chain, default arguments and include-order index. It does not activate currently disabled URL modules or alter application code.
+
+Run from the repository root inside the legacy application environment:
+
+```sh
+PYTHONPATH=newfies \\
+DJANGO_SETTINGS_MODULE=newfies_dialer.settings \\
+python scripts/modernization/dump_urlconf.py --output /tmp/urlconf-before.json
+```
+
+Use the production-equivalent settings module for the authoritative baseline. If the legacy application cannot boot because of environment-specific dependencies, resolve that separately rather than weakening the snapshot script or fabricating a route list. Keep the JSON snapshot outside the repository unless it has been reviewed for environment-specific paths or sensitive route metadata.
+
+The traversal helper has unit tests using fake resolver objects. These tests validate regex joining, nested include ordering, namespaces, callbacks and inherited defaults without importing Django. The branch compatibility workflow runs them under Python 3.12. This validates the traversal algorithm, not successful loading of the real Django 1.7 URLconf.
+
 ## Existing test/CI baseline
 
 - `.github/workflows/build.yml` runs the legacy application test suite in a Python 2.7 container and sets `DJANGO_SETTINGS_MODULE=newfies_dialer.settings_test`.
