@@ -36,7 +36,7 @@ def create_sms(smscampaign_id, quantity):
     try:
         obj_campaign = SMSCampaign.objects.get(id=smscampaign_id)
     except:
-        print _('Can\'t find this SMS Campaign : %(id)s' % {'id': smscampaign_id})
+        print(_('Can\'t find this SMS Campaign : %(id)s' % {'id': smscampaign_id}))
         return False
 
     #'survey' | 'voiceapp'
@@ -76,10 +76,10 @@ def create_sms(smscampaign_id, quantity):
             status=choice(MESSAGE_STATUSES),
             sms_campaign=obj_campaign,
             sms_gateway_id=1)
-        print "new_sms:"
-        print new_sms
+        print("new_sms:")
+        print(new_sms)
 
-    print _("No of SMS :%(count)s" % {'count': quantity})
+    print(_("No of SMS :%(count)s" % {'count': quantity}))
 
 
 class Command(BaseCommand):
