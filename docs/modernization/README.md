@@ -6,7 +6,7 @@ This branch is an isolated modernization effort. The `main` branch remains the p
 
 The goal is to preserve the existing nDialer product behavior while moving the application runtime from Python 2.7 / Django 1.7.7 to a supported Python 3 runtime and Django 5.2 LTS.
 
-This first commit is documentation only. It does not change application code, dependencies, database schema, Docker images, or FreeSWITCH behavior.
+The branch currently contains compatibility inventory, CI tooling, tests, and narrowly scoped Python 2 syntax-only print conversions. It has not changed dependencies, database schema, Docker images, FreeSWITCH behavior, or application URLconf.
 
 ## Initial repository inventory
 
