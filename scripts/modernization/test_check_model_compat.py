@@ -17,11 +17,12 @@ class ModelCompatibilityScannerTests(unittest.TestCase):
                 "class Item(models.Model):\n"
                 "    owner = models.ForeignKey(User)\n"
                 "    parent = models.ForeignKey(User, on_delete=models.PROTECT)\n"
+                "    tags = models.ManyToManyField(Tag)\n"
                 "    target = GenericForeignKey('type', 'id')\n",
                 encoding="utf-8",
             )
             report = scan(root)
-            self.assertEqual(report["summary"]["relation_fields"], 2)
+            self.assertEqual(report["summary"]["relation_fields"], 3)
             self.assertEqual(report["summary"]["missing_explicit_on_delete"], 1)
             self.assertEqual(report["summary"]["generic_relations"], 1)
 
