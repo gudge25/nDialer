@@ -68,8 +68,7 @@ def clean_records(older_than_day):
     print("")
 
     # Delete old Campaigns
-    print("Deleting old Campaigns => number to delete: %(count)s" % \)
-        {'count': Campaign.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Campaigns => number to delete: %(count)s" %         {'count': Campaign.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Campaign.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -77,8 +76,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old Subscribers
-    print("Deleting old Subscribers => number to delete: %(count)s" % \)
-        {'count': Subscriber.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Subscribers => number to delete: %(count)s" %         {'count': Subscriber.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Subscriber.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -86,8 +84,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old Callrequests
-    print("Deleting old Callrequests => number to delete: %(count)s" % \)
-        {'count': Callrequest.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Callrequests => number to delete: %(count)s" %         {'count': Callrequest.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Callrequest.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -95,8 +92,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old VoIPCalls
-    print("Deleting old VoIPCalls => number to delete: %(count)s" % \)
-        {'count': VoIPCall.objects.filter(starting_date__lt=old_date).count()}
+    print("Deleting old VoIPCalls => number to delete: %(count)s" %         {'count': VoIPCall.objects.filter(starting_date__lt=old_date).count()})
 
     list_obj = VoIPCall.objects.filter(starting_date__lt=old_date)
     for obj in list_obj:
@@ -122,8 +118,7 @@ def clean_records(older_than_day):
     #     obj.delete()
 
     # Delete old ResultAggregates
-    print("Deleting old ResultAggregates => number to delete: %(count)s" % \)
-        {'count': ResultAggregate.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old ResultAggregates => number to delete: %(count)s" %         {'count': ResultAggregate.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = ResultAggregate.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -131,8 +126,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old Result
-    print("Deleting old Result => number to delete: %(count)s" % \)
-        {'count': Result.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Result => number to delete: %(count)s" %         {'count': Result.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Result.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -140,8 +134,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old Branchings
-    print("Deleting old Branchings => number to delete: %(count)s" % \)
-        {'count': Branching.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Branchings => number to delete: %(count)s" %         {'count': Branching.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Branching.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -149,8 +142,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old Sections
-    print("Deleting old Sections => number to delete: %(count)s" % \)
-        {'count': Section.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Sections => number to delete: %(count)s" %         {'count': Section.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Section.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
@@ -158,8 +150,7 @@ def clean_records(older_than_day):
         obj.delete()
 
     # Delete old Surveys
-    print("Deleting old Surveys => number to delete: %(count)s" % \)
-        {'count': Survey.objects.filter(created_date__lt=old_date).count()}
+    print("Deleting old Surveys => number to delete: %(count)s" %         {'count': Survey.objects.filter(created_date__lt=old_date).count()})
 
     list_obj = Survey.objects.filter(created_date__lt=old_date)
     for obj in list_obj:
