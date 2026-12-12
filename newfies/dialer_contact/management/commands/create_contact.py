@@ -66,7 +66,7 @@ class Command(BaseCommand):
         try:
             obj_phonebook = Phonebook.objects.get(id=phonebook_id)
         except:
-            print 'Can\'t find this Phonebook : %(id)s' % {'id': phonebook_id}
+            print('Can\'t find this Phonebook : %(id)s' % {'id': phonebook_id})
             return False
 
         length = 15
@@ -75,7 +75,7 @@ class Command(BaseCommand):
         bulk_record = []
         for k in range(1, int(amount) + 1):
             if k % 1000 == 0:
-                print "%d contacts created..." % k
+                print("%d contacts created..." % k)
             phone_no = ''.join([choice(chars) for i in range(length)])
 
             bulk_record.append(
@@ -88,7 +88,7 @@ class Command(BaseCommand):
                 try:
                     Contact.objects.bulk_create(bulk_record)
                 except IntegrityError:
-                    print "Error : Duplicate contact - %s" % phone_no
+                    print("Error : Duplicate contact - %s" % phone_no)
                 bulk_record = []
 
         # remaining record
@@ -97,6 +97,6 @@ class Command(BaseCommand):
             try:
                 Contact.objects.bulk_create(bulk_record)
             except IntegrityError:
-                print "Error : Duplicate contact - %s" % phone_no
+                print("Error : Duplicate contact - %s" % phone_no)
 
-        print "\nTotal contacts created : %(count)s" % {'count': amount}
+        print("\nTotal contacts created : %(count)s" % {'count': amount})
