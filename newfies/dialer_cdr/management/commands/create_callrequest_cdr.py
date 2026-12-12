@@ -103,7 +103,7 @@ def create_callrequest(campaign_id, amount, day_delta):
     try:
         obj_campaign = Campaign.objects.get(id=campaign_id)
     except:
-        print _('Can\'t find this Campaign : %(id)s' % {'id': campaign_id})
+        print(_('Can\'t find this Campaign : %(id)s' % {'id': campaign_id}))
         return False
 
     #content_type_id is survey
@@ -133,7 +133,7 @@ def create_callrequest(campaign_id, amount, day_delta):
             call_time=created_date,
             created_date=created_date,
             object_id=1)
-        print "new_callrequest: %s - %s" % (str(new_callrequest), str(created_date))
+        print("new_callrequest: %s - %s" % (str(new_callrequest), str(created_date)))
 
         duration = random.randint(50, 1000)
         billsec = duration - random.randint(0, 20)
@@ -168,9 +168,9 @@ def create_callrequest(campaign_id, amount, day_delta):
 
         for j in range(1, 3):
             section_id = random.randint(0, len(list_section) - 1)
-            print section_id
-            print list_section[section_id]
-            print "-----------------"
+            print(section_id)
+            print(list_section[section_id])
+            print("-----------------")
             try:
                 cpg_result = Result.objects.create(
                                     section=list_section[section_id],
@@ -193,4 +193,4 @@ def create_callrequest(campaign_id, amount, day_delta):
     if list_vc:
         VoIPCall.objects.bulk_create(list_vc)
 
-    print _("Callrequests and CDRs created : %(count)s" % {'count': amount})
+    print(_("Callrequests and CDRs created : %(count)s" % {'count': amount}))
