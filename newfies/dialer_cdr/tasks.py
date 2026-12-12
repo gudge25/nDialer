@@ -780,4 +780,4 @@ def check_retry_alarm(alarm_request_id):
             except:
                 SendMessage.delay(sms_obj.id)
 
-            print "Sent SMS Failure alarm : %s" % str(obj_alarmreq.alarm.alarm_phonenumber)
+            print("Sent SMS Failure alarm : %s" % str(obj_alarmreq.alarm.alarm_phonenumber))
