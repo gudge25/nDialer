@@ -116,8 +116,8 @@ class LegacyUrlContractTests(unittest.TestCase):
         self.assert_resolves(
             '/accounts/activate/complete/', 'registration_activation_complete')
         self.assert_resolves(
-            '/accounts/activate/test-key/', 'registration_activate',
-            {'activation_key': 'test-key'})
+            '/accounts/activate/testkey/', 'registration_activate',
+            {'activation_key': 'testkey'})
         self.assert_resolves(
             '/accounts/register/complete/', 'registration_complete')
         self.assert_resolves('/i18n/setlang/', 'set_language')
