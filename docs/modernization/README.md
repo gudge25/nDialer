@@ -33,7 +33,9 @@ The existing CI is a useful legacy baseline, but it installs archived Python 2 d
 - No dependencies, Docker base images, database schema, FreeSWITCH image, or production branch were changed.
 - Added a read-only Django API/dependency inventory. It found 89 `render_to_response` lines, 87 `RequestContext` lines, 72 `ugettext` import lines, 35 legacy URL `patterns()` lines, 14 `django.core.urlresolvers` import lines, and legacy settings/middleware. See [Django API and dependency inventory](django-api-inventory.md).
 - The inventory identified 12 direct legacy dependency pins to review, including Django 1.7.7, Celery 3.1, django-celery 3.1, DRF 2.4, South, django-dajaxice/dajax, django-audiofield and django-bower.
-- No application runtime, dependency, database schema, Docker base image, or FreeSWITCH image has been changed. The next step is a behavior baseline and focused URL routing migration plan; bulk API replacement is intentionally deferred until route and middleware tests exist.
+- Inspected the root URLconf and 16 discovered app URL modules. The root currently appends API, agent API, appointment, frontend, contact, campaign, CDR, DNC, profile, survey, audio, frontend-notification and SMS routes; `agent/urls.py` and `callcenter/urls.py` exist but are not included. `frontend/urls.py` is already partly list-based, while most other URL modules still use `patterns()` and string-based views. See [URL routing migration inventory](url-routing-inventory.md).
+- The current CI still runs the legacy suite in Python 2.7 with Django 1.7-era dependencies; the existing tests do not provide a dedicated route contract snapshot. A resolver snapshot (`resolve()` / `reverse()`) is the next prerequisite before URL changes.
+- No application URLconf, runtime, dependency, database schema, Docker base image, or FreeSWITCH image has been changed. Bulk URL/API replacement remains deferred until the old resolver behavior is captured.
 
 ## Migration principles
 
