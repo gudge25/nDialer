@@ -12,17 +12,17 @@ import re
 from pathlib import Path
 
 RULES = [
-    ("request.data", r"\\brequest\\.DATA\\b"),
-    ("serializer.object", r"\\bserializer\\.object\\b|\\bself\\.object\\b"),
-    ("serializer.init_data", r"\\b(?:self|serializer)\\.init_data\\b"),
-    ("serializer.from_native", r"\\bfrom_native\\s*\\("),
-    ("serializer.to_native", r"\\bto_native\\s*\\("),
-    ("serializer.legacy_field", r"\\bserializers\\.Field\\s*\\("),
-    ("view.pre_save", r"^\\s*def\\s+pre_save\\s*\\("),
-    ("view.legacy_authentication_attr", r"^\\s*authentication\\s*="),
-    ("view.legacy_permissions_attr", r"^\\s*permissions\\s*="),
-    ("serializer.get_fields_legacy_signature", r"^\\s*def\\s+get_fields\\s*\\(self\\s*,\\s*\\*args"),
-    ("action.missing_detail_review", r"@action\\s*\\(\\s*methods\\s*="),
+    ("request.data", r"\brequest\.DATA\b"),
+    ("serializer.object", r"\bserializer\.object\b|\bself\.object\b"),
+    ("serializer.init_data", r"\b(?:self|serializer)\.init_data\b"),
+    ("serializer.from_native", r"\bfrom_native\s*\("),
+    ("serializer.to_native", r"\bto_native\s*\("),
+    ("serializer.legacy_field", r"\bserializers\.Field\s*\("),
+    ("view.pre_save", r"^\s*def\s+pre_save\s*\("),
+    ("view.legacy_authentication_attr", r"^\s*authentication\s*="),
+    ("view.legacy_permissions_attr", r"^\s*permissions\s*="),
+    ("serializer.get_fields_legacy_signature", r"^\s*def\s+get_fields\s*\(self\s*,\s*\*args"),
+    ("action.missing_detail_review", r"@action\s*\(\s*methods\s*="),
 ]
 
 def uncommented_lines(path):
