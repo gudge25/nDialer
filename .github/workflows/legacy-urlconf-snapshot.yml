@@ -98,7 +98,7 @@ jobs:
           PY
 
       - name: Upload URLconf snapshot
-        uses: actions/upload-artifact@ea8dad3d1a4b7a5a9a9c5e1b5b2b1f6b6b8c5a5 # v4.6.2
+        uses: actions/upload-artifact@v4
         with:
           name: legacy-urlconf-before-${{ github.sha }}
           path: /tmp/urlconf-before.json
