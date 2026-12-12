@@ -1,0 +1,146 @@
+name: PostgreSQL Schema Audit
+
+on:
+  push:
+    branches:
+      - "modernization/python3-django52"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-schema-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-audit:
+    name: Build legacy schema on PostgreSQL 9.6 and audit it
+    runs-on: ubuntu-latest
+    container:
+      image: python:2.7
+    timeout-minutes: 35
+
+    services:
+      postgres:
+        image: postgres:9.6
+        env:
+          POSTGRES_DB: newfies
+          POSTGRES_USER: newfies
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U newfies -d newfies"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PYTHONPATH: newfies
+      DJANGO_SETTINGS_MODULE: newfies_dialer.settings_docker
+      DJANGO_SECRET_KEY: postgres-schema-audit-ci-only-not-for-production
+      DJANGO_DEBUG: "false"
+      ALLOW_SELF_REGISTRATION: "false"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: newfies
+      POSTGRES_USER: newfies
+      POSTGRES_PASSWORD: ci-only-password
+      REDIS_HOST: 127.0.0.1
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Install system dependencies
+        run: |
+          sed -i \
+            -e 's|deb.debian.org/debian |archive.debian.org/debian |g' \
+            -e 's|security.debian.org/debian-security|archive.debian.org/debian-security|g' \
+            -e '/buster-updates/d' \
+            /etc/apt/sources.list
+          echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential git libpq-dev libjpeg-dev zlib1g-dev \
+            libxml2-dev libxslt1-dev libffi-dev libssl-dev flite \
+            postgresql-client
+          rm -rf /var/lib/apt/lists/*
+
+      - name: Install legacy Python requirements
+        run: |
+          pip install --no-cache-dir psycopg2-binary==2.8.6 six==1.9.0
+          grep -v '^psycopg2==' requirements/basic.txt > /tmp/basic-ci.txt
+          pip install --no-cache-dir -r /tmp/basic-ci.txt
+          sed -e 's#git+http://github.com/pinax/django-mailer#git+http://github.com/pinax/django-mailer@1.2.6#' \
+            requirements/django.txt > /tmp/django-ci.txt
+          pip install --no-cache-dir -r /tmp/django-ci.txt
+          pip install --no-cache-dir --no-deps six==1.9.0 django-qsstats-magic==0.7.2
+
+      - name: Apply legacy runtime shim and Docker settings
+        run: |
+          printf 'import uuid\nif not hasattr(uuid, "_uuid_generate_random"):\n    uuid._uuid_generate_random = None\n' \
+            > /usr/local/lib/python2.7/site-packages/sitecustomize.py
+          cp docker/settings_docker.py newfies/newfies_dialer/settings_docker.py
+
+      - name: Wait for PostgreSQL
+        run: |
+          for attempt in $(seq 1 30); do
+            if pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DB"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "PostgreSQL did not become ready" >&2
+          exit 1
+
+      - name: Create schema from Django migrations
+        working-directory: newfies
+        run: |
+          python manage.py migrate --noinput
+
+      - name: Load the same bootstrap fixtures used by Docker installation
+        working-directory: newfies
+        run: |
+          python manage.py loaddata appointment/fixtures/default_appointment.json
+          python manage.py loaddata dialer_gateway/fixtures/default_dialer_gateway.json
+          python manage.py loaddata dialer_settings/fixtures/default_dialer_settings.json
+
+      - name: Run read-only PostgreSQL schema audit
+        run: |
+          mkdir -p /tmp/postgres-audit
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "PostgreSQL:"
+            psql -X -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT version();"
+            echo
+            echo "Migration and schema inventory:"
+            sed '/^-- 5)/,$d' docs/modernization/postgres-schema-audit.sql > /tmp/postgres-audit/schema-audit.sql
+            psql -X -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/postgres-audit/schema-audit.sql
+            echo
+            echo "Subscriber.agent_id check:"
+            HAS_AGENT_COLUMN=$(psql -X -A -t -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'dialer_subscriber' AND column_name = 'agent_id');" | tr -d '[:space:]')
+            echo "dialer_subscriber.agent_id exists: $HAS_AGENT_COLUMN"
+            if [ "$HAS_AGENT_COLUMN" = "t" ]; then
+              psql -X -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) AS subscriber_rows, count(agent_id) AS populated_agent_ids FROM dialer_subscriber;"
+            fi
+            echo
+            echo "South migration history:"
+            HAS_SOUTH_TABLE=$(psql -X -A -t -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT to_regclass('south_migrationhistory') IS NOT NULL;" | tr -d '[:space:]')
+            if [ "$HAS_SOUTH_TABLE" = "t" ]; then
+              sed -n '/^-- 5)/,$p' docs/modernization/postgres-schema-audit.sql | psql -X -v ON_ERROR_STOP=1 -h "$POSTGRES_HOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+            else
+              echo "south_migrationhistory is absent in this fresh Django-migrations database."
+            fi
+          } 2>&1 | tee /tmp/postgres-audit/postgres-schema-audit.txt
+
+      - name: Upload PostgreSQL audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-schema-audit-${{ github.sha }}
+          path: /tmp/postgres-audit/
+          if-no-files-found: error
+          retention-days: 30
