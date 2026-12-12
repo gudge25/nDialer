@@ -36,6 +36,27 @@ Before the Django 5.2 model conversion:
 - compare FK columns, nullability, indexes, constraints, and migration history against a sanitized production schema;
 - add deletion-behavior tests for campaign, subscriber, contact, callrequest, gateway, CDR, and agent-related records.
 
+## Corrected source-level ORM relation inventory
+
+A second pass over the active declarations in the 15 tracked `newfies/*/models.py` files corrected the earlier static-scan count. The current source contains:
+
+- 62 `ForeignKey` declarations;
+- 2 `OneToOneField` declarations;
+- 3 `ManyToManyField` declarations;
+- 67 relation declarations in total, of which 64 are FK/O2O fields relevant to explicit `on_delete` handling.
+
+The three active M2M declarations are `Campaign.phonebook`, `SMSCampaign.phonebook`, and `UserProfile.userprofile_gateway`. They do not take `on_delete`. The two O2O declarations are `Profile_abstract.user` and `SMSMessage.message`.
+
+The earlier figure of 76 was an overcount from the first static pass and must not be used as the migration scope. This inventory is limited to direct declarations in the tracked application model files; it does not claim to include inherited or third-party model fields, dynamically constructed fields, or every model installed from dependencies.
+
+### Legacy default confirmed
+
+The pinned legacy dependency is Django 1.7.7 (`requirements/basic.txt`). In the Django 1.7.7 source, `ForeignKey.__init__()` uses `kwargs.pop('on_delete', CASCADE)` when constructing its relation. `OneToOneField` inherits the FK behavior. Therefore, for these declarations that omit `on_delete`, the legacy ORM default is `CASCADE`.
+
+For the Django 5.2 conversion, explicitly specifying `on_delete=models.CASCADE` is the compatibility-preserving default for the 64 FK/O2O declarations, subject to regression tests and production-schema comparison. This does **not** justify changing SQL FK actions or deleting records through raw SQL; ORM collector behavior and database constraint actions remain separate concerns.
+
+Reference: Django 1.7.7 source, `django/db/models/fields/related.py` — `ForeignKey.__init__()`: https://github.com/django/django/blob/1.7.7/django/db/models/fields/related.py
+
 ## Scope limitation and next evidence needed
 
 This audit is a clean CI database, not a restored production database. It contains fixture data only; the reported absence of `agent_id` and South history says nothing definitive about a long-lived installation.
