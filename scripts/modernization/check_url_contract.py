@@ -104,8 +104,10 @@ class LegacyUrlContractTests(unittest.TestCase):
              {'user_id': '42'}),
             ('/agent-rest-api/agents-password/', 'agents_password-list', {}),
             ('/agent-rest-api/agent-subscriber/', 'agent_subscriber-list', {}),
-            ('/agent-rest-api/api-auth/login/', 'login',\n             {'template_name': 'rest_framework/login.html'}),
-            ('/agent-rest-api/api-auth/logout/', 'logout',\n             {'template_name': 'rest_framework/login.html'}),
+            ('/agent-rest-api/api-auth/login/', 'login',
+             {'template_name': 'rest_framework/login.html'}),
+            ('/agent-rest-api/api-auth/logout/', 'logout',
+             {'template_name': 'rest_framework/login.html'}),
         )
         for path, name, kwargs in cases:
             self.assert_resolves(path, name, kwargs)
