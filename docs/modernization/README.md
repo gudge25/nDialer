@@ -31,7 +31,9 @@ The existing CI is a useful legacy baseline, but it installs archived Python 2 d
 - The first scan found Python 2 `print` statements in 11 files. These statements have been converted to Python 3 calls without intentionally changing application logic.
 - The latest scan parsed all 347 Python files under `newfies/` and reported **0 syntax findings**. This verifies parse compatibility only; it does not prove runtime compatibility.
 - No dependencies, Docker base images, database schema, FreeSWITCH image, or production branch were changed.
-- The next gate is a broader compatibility inventory for removed Django APIs, Python 2 runtime semantics, dependency support, and the ESL native extension.
+- Added a read-only Django API/dependency inventory. It found 89 `render_to_response` lines, 87 `RequestContext` lines, 72 `ugettext` import lines, 35 legacy URL `patterns()` lines, 14 `django.core.urlresolvers` import lines, and legacy settings/middleware. See [Django API and dependency inventory](django-api-inventory.md).
+- The inventory identified 12 direct legacy dependency pins to review, including Django 1.7.7, Celery 3.1, django-celery 3.1, DRF 2.4, South, django-dajaxice/dajax, django-audiofield and django-bower.
+- No application runtime, dependency, database schema, Docker base image, or FreeSWITCH image has been changed. The next step is a behavior baseline and focused URL routing migration plan; bulk API replacement is intentionally deferred until route and middleware tests exist.
 
 ## Migration principles
 
