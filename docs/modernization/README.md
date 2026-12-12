@@ -25,6 +25,14 @@ The initial inspection of the current application found:
 
 The existing CI is a useful legacy baseline, but it installs archived Python 2 dependencies and applies compatibility workarounds. It is not a suitable target CI configuration for the modernized application.
 
+## Current progress (2026-12-12)
+
+- Added a read-only Python 3.12 AST inventory and a non-blocking GitHub Actions workflow.
+- The first scan found Python 2 `print` statements in 11 files. These statements have been converted to Python 3 calls without intentionally changing application logic.
+- The latest scan parsed all 347 Python files under `newfies/` and reported **0 syntax findings**. This verifies parse compatibility only; it does not prove runtime compatibility.
+- No dependencies, Docker base images, database schema, FreeSWITCH image, or production branch were changed.
+- The next gate is a broader compatibility inventory for removed Django APIs, Python 2 runtime semantics, dependency support, and the ESL native extension.
+
 ## Migration principles
 
 1. Preserve `main`; do all work on `modernization/python3-django52`.
@@ -82,7 +90,7 @@ The existing CI is a useful legacy baseline, but it installs archived Python 2 d
 
 | Area | Finding | Why it matters |
 |---|---|---|
-| Python | Python 2 syntax remains in the legacy test runner | Python 3 cannot parse it |
+| Python syntax | The initial scan found 11 files with Python 2 `print` statements; all 347 scanned files now parse under Python 3.12 | Parse compatibility is only the first gate; runtime semantics and dependency support remain unverified |
 | Django URLs | `patterns`, old `url`, and `django.core.urlresolvers` | Removed from modern Django |
 | Django settings | Old middleware and template settings | Must be converted to current settings contracts |
 | Celery | Celery 3 / django-celery 3 integration | Needs task and scheduler migration |
