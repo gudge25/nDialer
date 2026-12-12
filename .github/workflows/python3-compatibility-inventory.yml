@@ -33,3 +33,4 @@ jobs:
       - name: Generate compatibility report
         run: |
           python scripts/modernization/check_python3_syntax.py --json --allow-findings
+          python scripts/modernization/check_django_compat.py --json
