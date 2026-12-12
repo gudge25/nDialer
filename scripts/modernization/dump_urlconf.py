@@ -79,7 +79,8 @@ def _walk(patterns, prefix='', namespaces=None, app_names=None,
     for index, pattern in enumerate(patterns):
         order = order_prefix + [index]
         regex = _pattern_text(pattern)
-        full_regex = prefix + _strip_start_anchor(regex)
+        full_regex = (prefix + _strip_start_anchor(regex)
+                      if prefix else regex)
 
         defaults = dict(inherited_defaults)
         defaults.update(getattr(pattern, 'default_args', None) or
