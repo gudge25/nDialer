@@ -87,3 +87,36 @@ At minimum, tests should cover:
 ## Audit limitations
 
 This is a static source review based on the branch files and configured DRF defaults. It does not execute the endpoints, inspect production permission assignments, inspect reverse-proxy access rules, or prove how external clients use the APIs. Before changing behavior, capture representative production request/response examples and confirm the authorization model with the application owner.
+
+
+## Focused agent API authorization review
+
+A second source pass traced the agent API views to their permission class and serializer definitions. This adds concrete consequences to the initial risk inventory; it remains a static review and is not an authorization change.
+
+| Endpoint / view | Observed implementation | Risk / migration requirement |
+|---|---|---|
+| `agent-rest-api/agents-profile/` | `AgentProfileViewSet` is a full `ModelViewSet`; its queryset contains every non-staff/non-superuser profile. It declares `permissions`, not `permission_classes`, so DRF ignores that declaration and falls back to global `IsAuthenticated`. | An authenticated caller can reach profile list/detail and update/delete actions without an owner/supervisor object policy. The serializer exposes `status` and the writable `user` relation. Restrict queryset and actions by the agreed manager/agent ownership model; make user assignment server-controlled. |
+| `agent-rest-api/agent-subscriber/` | `AgentSubscriberViewSet` is a full `ModelViewSet`, starts from `Subscriber.objects.all()`, and declares `permissions` instead of `permission_classes`. | Global `IsAuthenticated` is the effective permission. If the serializer can be initialized, list/detail and write actions are not scoped to the caller. Additionally, the serializer declares an `agent` field and filters `fields['agent']`, but the checked `Subscriber` model currently has its `agent` ForeignKey commented out. Verify the deployed schema/model lineage before porting; do not silently add a field or change the schema. |
+| `agent-rest-api/agent-queue-status/<agent_id>/` | `AgentQueueStatusViewSet` accepts an arbitrary `agent_id`; it checks only that the agent exists, then returns the latest call's campaign script/disposition metadata and contact details. Its `permissions` attribute is ignored; the effective permission is global `IsAuthenticated`. | Cross-agent contact/call data disclosure is possible at the view layer. Require caller-to-agent ownership or an explicitly authorized supervisor relationship before querying or serializing any call data. Test both direct ID substitution and missing/empty call cases. |
+| `agent-rest-api/agents-password/` | `AgentPasswordViewSet` correctly declares `permission_classes = (IsAuthenticated, IsOwnerOrReadOnly)`; the object permission allows safe reads to any authenticated user and restricts writes to `obj.id == request.user.id`. | The intended write restriction is present, but the list/read surface and password masking still need regression tests. DRF 3 password-field rewrite must preserve hidden placeholder and empty-value semantics without relying on `parent.object`. |
+| `rest-api/users/` | Read-only viewset over all users; serializer returns username, names, email and groups. Its `authentication` attribute is ignored; global defaults apply. | Any globally authenticated API caller can enumerate these user attributes unless deployment policy narrows access elsewhere. Confirm intended visibility and explicitly enforce the approved role policy. |
+| `rest-api/subscriber/` | Explicit APIView uses a per-user phonebook lookup and filters campaigns by `request.user`; it creates a contact and subscribers as a compound operation. It declares `authentication`, not `authentication_classes`, and has no explicit permission class. | The global authenticated default is effective; the owner-scoped phonebook/campaign lookups are positive controls to preserve. Move to `request.data`, add transaction coverage, validate all referenced objects and ensure duplicate handling does not swallow unrelated database errors. |
+
+### Additional implementation observations
+
+- `IsOwnerOrReadOnly` deliberately allows safe reads for any authenticated user. Do not describe the password endpoint as fully private: only writes are owner-restricted by this object permission.
+- `AgentProfileSerializer` permits writes to both `status` and `user`; its field queryset allows any non-staff/non-superuser agent. This is a second, independent reason that the profile endpoint needs server-side ownership and assignment rules.
+- `AgentAuthTokenSerializer` validates that the user is active and has an `AgentProfile(is_agent=True)`. The login view uses legacy `request.DATA` and `serializer.object`, then establishes a Django session and creates/reuses a token. The migration must preserve the three-part contract only if confirmed as required by the deployed agent client.
+- The checked `Subscriber` model has no active `agent` field in this branch; the field is commented out. The serializer's reference to `agent` is therefore an unresolved model/serializer inconsistency. Verify actual migrations and production schema before deciding whether this is stale code or a deployment-specific difference.
+- The API's global permission default is `IsAuthenticated`; the misspelled per-view `permissions` declarations do not create an additional permission layer. Do not treat authentication as authorization.
+
+### Security gate before DRF 3 implementation
+
+Do not change these endpoints as a mechanical framework port. First agree and record:
+1. Whether agents may view only their own profile and subscriber records, and whether managers may view their managed agents.
+2. Which manager/supervisor roles may request another agent's queue status.
+3. Whether users/groups/email are intentionally visible to every authenticated API user.
+4. Whether agent profile user assignment is ever client-controlled.
+5. Whether the `Subscriber.agent` relation exists in any supported production schema.
+
+Then implement explicit `authentication_classes`, `permission_classes`, filtered querysets and server-side ownership assignment, with tests for anonymous, agent-self, agent-other, manager-own-team, manager-other-team and superuser cases. Keep any deliberate response-contract changes separately reviewed and documented.
