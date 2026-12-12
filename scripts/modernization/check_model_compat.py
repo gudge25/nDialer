@@ -75,6 +75,12 @@ def scan(root):
                     "file": relative, "line": node.lineno,
                 })
         for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for decorator in node.decorator_list:
+                    if _attribute_name(decorator) == "atomic":
+                        report["transaction_usage"].append({
+                            "file": relative, "line": decorator.lineno,
+                        })
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in {"save", "delete"}:
                 report["model_lifecycle_overrides"].append({
                     "file": relative, "line": node.lineno, "method": node.name,
