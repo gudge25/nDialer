@@ -57,6 +57,26 @@ For the Django 5.2 conversion, explicitly specifying `on_delete=models.CASCADE` 
 
 Reference: Django 1.7.7 source, `django/db/models/fields/related.py` — `ForeignKey.__init__()`: https://github.com/django/django/blob/1.7.7/django/db/models/fields/related.py
 
+## Historical Django migration compatibility blocker
+
+The checked-in initial Django migrations also serialize legacy relation fields without an explicit `on_delete`. A focused audit of eight initial migration files found 57 such declarations:
+
+| Migration | FK/O2O declarations missing `on_delete` |
+|---|---:|
+| `dialer_campaign/migrations/0001_initial.py` | 8 |
+| `dialer_cdr/migrations/0001_initial.py` | 10 |
+| `dialer_contact/migrations/0001_initial.py` | 2 |
+| `calendar_settings/migrations/0001_initial.py` | 5 |
+| `mod_sms/migrations/0001_initial.py` | 8 |
+| `survey/migrations/0001_initial.py` | 17 |
+| `user_profile/migrations/0001_initial.py` | 5 |
+| `dnc/migrations/0001_initial.py` | 2 |
+| **Total** | **57** |
+
+Django 1.7.7 serialized these fields without the argument because its FK default was `CASCADE`. Django 5.2 requires the argument when constructing a `ForeignKey` / `OneToOneField`; consequently, importing these historical migration modules under Django 5.2 is expected to raise a `TypeError` before migration planning can complete.
+
+**Migration strategy to validate (not yet applied):** add explicit `on_delete=models.CASCADE` to the affected historical migration field definitions, preserving the legacy default. Before changing migration history, test this against (1) a clean PostgreSQL database applying the full graph and (2) a sanitized database copy whose existing migration records match a long-lived installation. Also scan third-party migrations and all remaining app migration files; this focused count is not yet a complete repository-wide migration inventory. Do not squash or regenerate migration history as part of this compatibility fix.
+
 ## Scope limitation and next evidence needed
 
 This audit is a clean CI database, not a restored production database. It contains fixture data only; the reported absence of `agent_id` and South history says nothing definitive about a long-lived installation.
