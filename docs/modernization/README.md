@@ -1,0 +1,105 @@
+# Modernization: Python 3 and Django 5.2
+
+## Scope and safety rules
+
+This branch is an isolated modernization effort. The `main` branch remains the production reference and must not be changed by this work.
+
+The goal is to preserve the existing nDialer product behavior while moving the application runtime from Python 2.7 / Django 1.7.7 to a supported Python 3 runtime and Django 5.2 LTS.
+
+This first commit is documentation only. It does not change application code, dependencies, database schema, Docker images, or FreeSWITCH behavior.
+
+## Initial repository inventory
+
+The initial inspection of the current application found:
+
+- Approximately 359 Python source files.
+- 30 legacy `south_migrations` paths alongside Django migration packages.
+- Python 2-only syntax in the old test runner (`print '...'`).
+- Django 1.7-era APIs including `django.conf.urls.patterns/url`, `django.core.urlresolvers`, `MIDDLEWARE_CLASSES`, `TEMPLATE_DIRS`, `TEMPLATE_CONTEXT_PROCESSORS`, `django.utils.importlib`, and `ugettext`.
+- Django 1.7.7 and Python 2.7 pinned in the runtime requirements and Docker image.
+- Celery 3.1 / django-celery 3.1 and Kombu 3.0, which need a deliberate Celery migration rather than a version bump.
+- Django REST Framework 2.4 and multiple old Django add-ons that may be unmaintained or incompatible with Django 5.2.
+- A FreeSWITCH ESL Python extension copied from the FreeSWITCH 1.4 build into the Python 2.7 site-packages directory. This native extension cannot be assumed to work with Python 3; it must be rebuilt for the selected Python ABI or replaced with a supported integration.
+- The current test settings use in-memory SQLite. Production Docker settings use PostgreSQL, so passing unit tests alone do not prove PostgreSQL compatibility.
+- The current Docker application image uses Python 2.7 / Debian Buster. The FreeSWITCH image is a separate build and should remain unchanged until ESL compatibility is proven.
+
+The existing CI is a useful legacy baseline, but it installs archived Python 2 dependencies and applies compatibility workarounds. It is not a suitable target CI configuration for the modernized application.
+
+## Migration principles
+
+1. Preserve `main`; do all work on `modernization/python3-django52`.
+2. Make small, reviewable commits. Do not combine a framework migration with a FreeSWITCH upgrade.
+3. Keep the existing database schema and data migration path intact until a PostgreSQL-backed migration test proves the replacement.
+4. Capture critical dialer behavior before changing call-control code.
+5. Do not remove legacy South migrations until their history and production database upgrade path are understood.
+6. Do not claim compatibility based only on successful imports or unit tests; require PostgreSQL and FreeSWITCH integration checks.
+7. Pin dependencies and avoid floating Git branches or unversioned build inputs.
+
+## Proposed sequence
+
+### Phase 0 — Baseline and compatibility inventory
+
+- Record current test and CI results.
+- Inventory direct and transitive dependencies.
+- Identify Python 2 syntax and Python 2 runtime assumptions.
+- Identify deprecated Django APIs and custom middleware/template integrations.
+- Identify FreeSWITCH ESL usage and native-library boundaries.
+- Identify database migrations and schema assumptions.
+
+### Phase 1 — Python 3 compatibility
+
+- Select the initial supported interpreter (proposed: Python 3.12).
+- Convert Python 2 syntax and behavior carefully, including text/bytes boundaries, iteration, imports, and exception handling.
+- Replace or upgrade dependencies that do not support Python 3.
+- Rebuild or replace the ESL binding for the selected Python runtime.
+- Add a repeatable test environment before moving the Django framework.
+
+### Phase 2 — Django 1.7 to Django 5.2 LTS
+
+- Migrate through framework/API changes in controlled steps.
+- Replace removed URL, middleware, template, translation, authentication, and ORM APIs.
+- Replace incompatible Django add-ons with maintained equivalents or small internal adapters.
+- Upgrade Django REST Framework and API behavior with compatibility tests.
+- Reconcile old South migration history with Django's migration framework without losing existing customer data.
+
+### Phase 3 — Runtime and infrastructure
+
+- Move the application container to a supported Python/Debian base image.
+- Upgrade PostgreSQL and Redis independently, with backup/restore and data migration tests.
+- Replace Celery 3 / django-celery with a supported Celery integration.
+- Pin all application and image build dependencies.
+- Keep FreeSWITCH upgrade work separate from the application runtime migration.
+
+### Phase 4 — Validation and rollout
+
+- Run unit tests and PostgreSQL integration tests.
+- Run end-to-end dialer tests against a staging FreeSWITCH instance.
+- Validate campaign scheduling, originate, call state handling, DTMF, recordings, CDR, agent login/logout, SMS, and scheduled jobs where enabled.
+- Perform load and soak tests.
+- Document backup, rollback, and production cutover procedures.
+
+## First technical blockers to resolve
+
+| Area | Finding | Why it matters |
+|---|---|---|
+| Python | Python 2 syntax remains in the legacy test runner | Python 3 cannot parse it |
+| Django URLs | `patterns`, old `url`, and `django.core.urlresolvers` | Removed from modern Django |
+| Django settings | Old middleware and template settings | Must be converted to current settings contracts |
+| Celery | Celery 3 / django-celery 3 integration | Needs task and scheduler migration |
+| REST API | DRF 2.4 | API serializers, auth, pagination, and routing need compatibility checks |
+| ESL | Python 2 native extension from FreeSWITCH 1.4 | Requires a Python 3-compatible binding/integration |
+| Database | SQLite test configuration vs PostgreSQL runtime | Need real PostgreSQL integration coverage |
+| Migrations | Historical South migrations | Existing installations may depend on migration history |
+
+## Definition of done
+
+The modernization is not complete until:
+
+- The application runs on the selected supported Python 3 version and Django 5.2 LTS.
+- All maintained dependencies are pinned and install reproducibly.
+- Existing production data can be upgraded without loss.
+- PostgreSQL integration tests pass.
+- FreeSWITCH ESL operations pass end-to-end tests.
+- Critical outbound call flows and agent workflows behave as before.
+- CI enforces tests and the configured quality/security gates.
+- Deployment and rollback documentation is available.
