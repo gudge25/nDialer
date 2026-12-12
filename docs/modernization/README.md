@@ -39,7 +39,8 @@ The existing CI is a useful legacy baseline, but it installs archived Python 2 d
 - The captured snapshot contains 510 named and 110 unnamed leaves, 352 admin routes, 16 exact-regex duplicate groups and 74 duplicate route-name groups. Duplicates are audit targets, not automatically defects.
 - Added `scripts/modernization/compare_urlconf.py` to compare old and new snapshots, including duplicate route multiplicity and relative route order. Added five unit tests for additions, removals, duplicate routes and ordering.
 - The latest Python 3 compatibility workflow passed: **0 Python syntax findings and 7 unit tests passed** (URL snapshot traversal and comparison helpers).
-- The legacy URLconf snapshot workflow was triggered again for the latest branch commit and is currently being checked.
+- Added `scripts/modernization/check_url_contract.py` with executable `resolve()` / `reverse()` checks for representative frontend/auth, campaign/contact/CDR, appointment/audio/DNC/survey/SMS, agent queue-status and REST API routes. The legacy Python 2.7 / Django 1.7 workflow now runs this checker after exporting the URL snapshot. These are representative contract tests, not yet exhaustive coverage of all 620 routes.
+- The URL contract workflow intentionally uses the legacy Docker settings with CI-only values and does not connect to production PostgreSQL/Redis. Passing it proves URL resolver compatibility in that environment, not full production behavior.
 - The legacy snapshot workflow emitted a dependency warning: `django-redisboard 1.2.0` declares `redis>=2.10.0`, while the legacy environment pins Redis 2.9.1. URLconf loading still succeeded; this mismatch should be tracked during dependency remediation.
 - No application URLconf, runtime, dependency, database schema, Docker base image, or FreeSWITCH image has been changed. Bulk URL/API replacement remains deferred until the baseline and critical route contracts have been reviewed.
 
