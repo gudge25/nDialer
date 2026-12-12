@@ -35,6 +35,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+      redis:
+        image: redis:5.0-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
 
     env:
       PYTHONPATH: newfies
@@ -47,7 +56,7 @@ jobs:
       POSTGRES_DB: newfies
       POSTGRES_USER: newfies
       POSTGRES_PASSWORD: ci-only-password
-      REDIS_HOST: 127.0.0.1
+      REDIS_HOST: redis
 
     steps:
       - name: Checkout
