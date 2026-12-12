@@ -67,8 +67,8 @@ The traversal helper has unit tests using fake resolver objects. These validate 
 - `.github/workflows/build.yml` runs the legacy application test suite in a Python 2.7 container and sets `DJANGO_SETTINGS_MODULE=newfies_dialer.settings_test`.
 - The workflow installs legacy dependencies and starts Redis inside the job container before running `pytest newfies/ -v -s`.
 - `.travis.yml` is also Python 2.7 / Django 1.7-era configuration and runs only the appointment test module.
-- Added `scripts/modernization/check_url_contract.py`, an executable Python 2.7 / Django 1.7 contract check run in the legacy snapshot workflow. It asserts resolution of frontend/auth, campaign/contact/CDR, appointment/audio/DNC/survey/SMS, agent queue-status, and REST API paths; it also asserts reverse paths for stable named routes. It deliberately avoids asserting view implementation details.
-- The contract check currently covers representative routes, not every one of the 620 leaves. It does not yet verify all namespaces, duplicate-name reverse behavior, registration package routes, dynamic Dajaxice prefixes, or production-only DEBUG routes.
+- Added `scripts/modernization/check_url_contract.py`, an executable Python 2.7 / Django 1.7 contract check run in the legacy snapshot workflow. It asserts resolution of frontend/auth and registration, campaign/contact/CDR, appointment/audio/DNC/survey/SMS, representative REST router list/detail endpoints, agent router/authentication and agent queue-status paths; it also asserts reverse paths for stable named routes. It deliberately avoids asserting view implementation details. The suite currently has 9 test methods and exercises 35+ representative path cases.
+- The contract check covers representative routes, not every one of the 620 leaves. It does not yet verify every namespace, duplicate-name reverse behavior across the complete router set, dynamic Dajaxice prefixes, all admin routes, or production-only DEBUG routes.
 - Test settings have historically used SQLite. A route test can run on SQLite, but API/database behavior still needs separate PostgreSQL validation.
 
 ## Migration hazards
@@ -85,7 +85,7 @@ The traversal helper has unit tests using fake resolver objects. These validate 
 ## Safe migration procedure
 
 1. Capture both Docker-settings and production-equivalent Django 1.7 resolver snapshots.
-2. Extend `scripts/modernization/check_url_contract.py` with route cases from the captured JSON baseline, including representative numeric and non-numeric captures, namespaces, and intentional duplicate-name behavior.
+2. Extend `scripts/modernization/check_url_contract.py` with route cases from the captured JSON baseline, including representative numeric and non-numeric captures, namespaces, and intentional duplicate-name behavior. Keep the executable snapshot as the authoritative source when adding cases.
 3. Convert URL modules in bounded groups, replacing string views with callables and `patterns()/url()` with `path()/re_path()` as appropriate.
 4. Compare old and new resolver snapshots. Any route addition, removal, precedence change, name change or capture change must be explained.
 5. Run the existing application tests, then PostgreSQL-backed API and dialer integration tests.
