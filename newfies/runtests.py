@@ -88,12 +88,12 @@ if __name__ == '__main__':
     setup_environ()
 
     if options.use_coverage:
-        print 'Running tests with coverage'
+        print('Running tests with coverage')
         c = coverage(source=['newfies'])
         c.start()
         run_tests(options, *args)
         c.stop()
-        print 'Generate HTML reports'
+        print('Generate HTML reports')
         c.html_report()
     else:
         run_tests(options, *args)
