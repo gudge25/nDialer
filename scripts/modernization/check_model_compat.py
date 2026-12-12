@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 RELATION_FIELDS = {"ForeignKey", "OneToOneField", "ManyToManyField"}
+REQUIRES_ON_DELETE = {"ForeignKey", "OneToOneField"}
 GENERIC_FIELDS = {"GenericForeignKey", "GenericRelation"}
 SIGNALS = {"connect", "disconnect"}
 
@@ -61,6 +62,7 @@ def scan(root):
                 report["relation_fields"].append({
                     "file": relative, "line": node.lineno, "field": name,
                     "explicit_on_delete": has_on_delete,
+                    "requires_on_delete": name in REQUIRES_ON_DELETE,
                 })
             elif name in GENERIC_FIELDS:
                 report["generic_relations"].append({
@@ -87,7 +89,7 @@ def scan(root):
                 })
     report["summary"] = {
         "relation_fields": len(report["relation_fields"]),
-        "missing_explicit_on_delete": sum(not item["explicit_on_delete"] for item in report["relation_fields"]),
+        "missing_explicit_on_delete": sum(item["requires_on_delete"] and not item["explicit_on_delete"] for item in report["relation_fields"]),
         "generic_relations": len(report["generic_relations"]),
         "signal_registrations": len(report["signal_registrations"]),
         "transaction_usage": len(report["transaction_usage"]),
