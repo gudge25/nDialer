@@ -1,0 +1,35 @@
+name: Python 3 Compatibility Inventory
+
+on:
+  push:
+    branches:
+      - "modernization/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python3-compatibility-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  syntax-inventory:
+    name: Scan Python 3 syntax compatibility
+    runs-on: ubuntu-latest
+    container:
+      image: python:3.12-slim
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Generate compatibility report
+        run: |
+          python scripts/modernization/check_python3_syntax.py --json --allow-findings
