@@ -33,10 +33,15 @@ The existing CI is a useful legacy baseline, but it installs archived Python 2 d
 - No dependencies, Docker base images, database schema, FreeSWITCH image, or production branch were changed.
 - Added a read-only Django API/dependency inventory. It found 89 `render_to_response` lines, 87 `RequestContext` lines, 72 `ugettext` import lines, 35 legacy URL `patterns()` lines, 14 `django.core.urlresolvers` import lines, and legacy settings/middleware. See [Django API and dependency inventory](django-api-inventory.md).
 - The inventory identified 12 direct legacy dependency pins to review, including Django 1.7.7, Celery 3.1, django-celery 3.1, DRF 2.4, South, django-dajaxice/dajax, django-audiofield and django-bower.
-- Inspected the root URLconf and 16 discovered app URL modules. The root currently appends API, agent API, appointment, frontend, contact, campaign, CDR, DNC, profile, survey, audio, frontend-notification and SMS routes; `agent/urls.py` and `callcenter/urls.py` exist but are not included. `frontend/urls.py` is already partly list-based, while most other URL modules still use `patterns()` and string-based views. See [URL routing migration inventory](url-routing-inventory.md).
-- Added `scripts/modernization/dump_urlconf.py`, a Python 2.7 / Django 1.7-compatible utility that exports active leaf routes (regex, name, callback, namespaces, defaults and include order) to JSON. Its traversal logic has isolated unit tests run by the Python 3.12 compatibility workflow. This does not yet prove that the real legacy URLconf loads or produce the production route snapshot.
-- The current CI still runs the legacy application suite in Python 2.7 with Django 1.7-era dependencies; the existing tests do not provide a dedicated route contract snapshot. Run the new utility inside the legacy environment with production-equivalent settings before changing any URLconf.
-- No application URLconf, runtime, dependency, database schema, Docker base image, or FreeSWITCH image has been changed. Bulk URL/API replacement remains deferred until the real old resolver snapshot has been captured and reviewed.
+- Inspected the root URLconf and discovered app URL modules. The actual root include order is API, agent API, frontend, contact, campaign, CDR, DNC, profile, survey, audio, frontend-notification, appointment and SMS. `agent/urls.py` and `callcenter/urls.py` exist but are not included. `frontend/urls.py` is already partly list-based, while most other URL modules still use `patterns()` and string-based views. See [URL routing migration inventory](url-routing-inventory.md).
+- Added `scripts/modernization/dump_urlconf.py`, a Python 2.7 / Django 1.7-compatible utility that exports active leaf routes (regex, name, callback, namespaces, defaults and include order) to JSON.
+- **Captured the first executable legacy URLconf baseline through GitHub Actions:** 620 active URL patterns loaded successfully under Python 2.7.18 / Django 1.7 using `newfies_dialer.settings_docker`. The artifact is retained in workflow run [#2](https://github.com/gudge25/nDialer/actions/runs/49001578982). This is a Docker-settings baseline, not yet a production-settings baseline; `DEBUG=false`, so the conditional Debug Toolbar route is absent. See [URL routing migration inventory](url-routing-inventory.md) for counts, duplicate-route observations and limitations.
+- The captured snapshot contains 510 named and 110 unnamed leaves, 352 admin routes, 16 exact-regex duplicate groups and 74 duplicate route-name groups. Duplicates are audit targets, not automatically defects.
+- Added `scripts/modernization/compare_urlconf.py` to compare old and new snapshots, including duplicate route multiplicity and relative route order. Added five unit tests for additions, removals, duplicate routes and ordering.
+- The latest Python 3 compatibility workflow passed: **0 Python syntax findings and 7 unit tests passed** (URL snapshot traversal and comparison helpers).
+- The legacy URLconf snapshot workflow was triggered again for the latest branch commit and is currently being checked.
+- The legacy snapshot workflow emitted a dependency warning: `django-redisboard 1.2.0` declares `redis>=2.10.0`, while the legacy environment pins Redis 2.9.1. URLconf loading still succeeded; this mismatch should be tracked during dependency remediation.
+- No application URLconf, runtime, dependency, database schema, Docker base image, or FreeSWITCH image has been changed. Bulk URL/API replacement remains deferred until the baseline and critical route contracts have been reviewed.
 
 ## Migration principles
 
@@ -58,6 +63,7 @@ The existing CI is a useful legacy baseline, but it installs archived Python 2 d
 - Identify deprecated Django APIs and custom middleware/template integrations.
 - Identify FreeSWITCH ESL usage and native-library boundaries.
 - Identify database migrations and schema assumptions.
+- Capture both Docker-settings and production-equivalent Django 1.7 URL resolver snapshots.
 
 ### Phase 1 — Python 3 compatibility
 
