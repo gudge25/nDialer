@@ -69,3 +69,29 @@ The source contains legacy `__unicode__` methods and custom `save()` implementat
 ## Scanner limitations
 
 The scanner is static and intentionally read-only. It does not resolve imported model aliases or infer intended delete semantics, inspect database constraints, execute migrations, or prove that every dynamic model declaration was found. A missing explicit `on_delete` is a compatibility work item, not a recommended value.
+
+
+## Migration reconciliation findings (source-level)
+
+A focused comparison of the campaign model, South history and Django initial migration found a concrete discrepancy:
+
+- South `dialer_campaign` migration `0005_auto__add_field_subscriber_collected_data__add_field_subscriber_agent_` adds `dialer_subscriber.collected_data`, `dialer_subscriber.agent_id` (nullable FK to `auth.User`) and `dialer_campaign.external_link`.
+- Current `Subscriber` model contains `collected_data`, but its `agent` FK is commented out.
+- Current `Campaign` model contains `external_link`.
+- Django `dialer_campaign.0001_initial` already serializes both `collected_data` and `external_link`, while it does not include `Subscriber.agent`.
+
+This means the checked-in Django migration baseline has absorbed at least some schema state that was introduced incrementally in the South era, but does not represent the historical `Subscriber.agent` column. The live database may still contain that column and FK, may have had it removed manually or by an untracked migration, or may differ by deployment. Do not infer the live state from the source tree.
+
+**Compatibility risk:** agent API serializers/views previously referred to `Subscriber.agent`, while the model field is commented out. The migration discrepancy is consistent with that unresolved code/model contract, but does not prove whether production still relies on the column.
+
+### Required reconciliation before ORM migration
+
+1. Run the read-only queries in [postgres-schema-audit.sql](postgres-schema-audit.sql) against a restored production-like database using a read-only account.
+2. Confirm whether `dialer_subscriber.agent_id` exists, whether it has a PostgreSQL FK, its delete action, and whether values are populated.
+3. Compare `django_migrations` and `south_migrationhistory` records. The presence/absence of a history table is not proof of which migration tool last modified the schema.
+4. Compare the live columns and constraints with `dialer_campaign/models.py`, South migrations 0001–0006 and Django migrations 0001–0002.
+5. If the column exists, inspect null/non-null counts and distinct agent IDs before deciding whether to restore the model field, preserve it as legacy data, or plan a separately reviewed removal. Do not drop or rename it during the framework upgrade.
+6. Reconcile all deployed environments; staging and production may have different South/Django histories.
+
+The SQL file is intentionally read-only. Query 5 should be run only if query 3 confirms that `south_migrationhistory` exists; migration table naming can be customized.
+
