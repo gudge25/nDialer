@@ -46,6 +46,14 @@ The entrypoint creates or updates this account on startup when enabled. Leaving 
 
 Recommended action: require strong, generated secrets during deployment, disable automatic account creation after bootstrap, and never commit the real `.env` file.
 
+### 3a. FreeSWITCH stock SIP users and default password
+
+Stock FreeSWITCH ships SIP users `1000`-`1019` that authenticate with the global `default_password` (`1234`) and may dial international numbers. Because the freeswitch service uses host networking, SIP on 5060/5080 is reachable from the Internet unless a host firewall blocks it, and these users get abused for toll fraud within hours.
+
+Mitigation in this repo: the freeswitch entrypoint requires `FS_DEFAULT_PASSWORD` (refuses to start with `1234`), applies it to `vars.xml`, and removes the stock users unless `FS_REMOVE_STOCK_USERS=0`.
+
+Still required on the host: restrict SIP (5060/5080) to known source addresses and ESL (8021) to localhost and the Docker bridge.
+
 ### 4. No TLS in the Compose stack
 
 Nginx listens only on HTTP port 80, and the stack does not provide HTTPS termination.
