@@ -123,6 +123,11 @@ services:
       DBPASS: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       ESL_SECRET: ${ESL_SECRET:?set ESL_SECRET in .env - it is reachable beyond localhost here}
       ESL_LISTEN_IP: 0.0.0.0
+      # Replaces FreeSWITCH's stock default_password (1234); the entrypoint
+      # refuses to start without it. See docker/freeswitch/entrypoint.sh.
+      FS_DEFAULT_PASSWORD: ${FS_DEFAULT_PASSWORD:?set FS_DEFAULT_PASSWORD in .env (openssl rand -hex 16)}
+      # Set to 0 only if you really need the stock 1000-1019 SIP users.
+      FS_REMOVE_STOCK_USERS: ${FS_REMOVE_STOCK_USERS:-1}
       TTS_ENGINE: ${TTS_ENGINE:-flite}
     volumes:
       - freeswitch_recordings:/usr/local/freeswitch/recordings
