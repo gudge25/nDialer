@@ -6,6 +6,16 @@ export DJANGO_SETTINGS_MODULE
 
 cd /usr/share/newfies
 
+# shellcheck source=docker/superuser_env.sh
+. /usr/local/bin/superuser_env.sh
+
+# Fail fast (before touching the database) if the optional admin bootstrap is
+# enabled with missing or weak credentials. Only the service that runs
+# migrations also bootstraps the superuser.
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+    check_superuser_env || exit 1
+fi
+
 echo "Waiting for PostgreSQL at ${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}..."
 python <<'PYEOF'
 import os
@@ -39,13 +49,19 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     python manage.py loaddata dialer_gateway/fixtures/default_dialer_gateway.json
     python manage.py loaddata dialer_settings/fixtures/default_dialer_settings.json
 
-    if [ "${CREATE_DEFAULT_SUPERUSER:-true}" = "true" ]; then
+    # One-time bootstrap of the first /admin/ superuser. It is OFF by default
+    # and there is no built-in password: with CREATE_DEFAULT_SUPERUSER=true,
+    # DEFAULT_SUPERUSER_PASSWORD must be provided (validated above). An
+    # existing account is never modified, so restarting the container cannot
+    # reset a password that was changed afterwards. After the first start,
+    # set CREATE_DEFAULT_SUPERUSER=false and remove the password from .env.
+    if [ "${CREATE_DEFAULT_SUPERUSER:-false}" = "true" ]; then
         # Plain `python`, not `manage.py shell` - the latter always drives an
         # InteractiveConsole (even fed via heredoc/non-tty stdin), which
         # requires a blank line to close every multi-line block; get that
         # wrong and it silently mis-parses instead of erroring loudly.
         DEFAULT_SUPERUSER_USERNAME="${DEFAULT_SUPERUSER_USERNAME:-admin}" \
-        DEFAULT_SUPERUSER_PASSWORD="${DEFAULT_SUPERUSER_PASSWORD:-admin123}" \
+        DEFAULT_SUPERUSER_PASSWORD="${DEFAULT_SUPERUSER_PASSWORD}" \
         DEFAULT_SUPERUSER_EMAIL="${DEFAULT_SUPERUSER_EMAIL:-admin@example.com}" \
         python <<'PYEOF'
 import os
@@ -64,17 +80,25 @@ email = os.environ['DEFAULT_SUPERUSER_EMAIL']
 # has no UserProfile/DialerSetting, since it isn't meant to use the
 # customer-facing frontend as a tenant. Seeing the "settings are not
 # configured properly" banner there is expected, not a bug.
-user, created = User.objects.get_or_create(
-    username=username,
-    defaults={'email': email, 'is_staff': True, 'is_superuser': True, 'is_active': True},
-)
-user.email = email
-user.is_staff = True
-user.is_superuser = True
-user.is_active = True
-user.set_password(password)
-user.save()
-print('%s default superuser %r' % ('Created' if created else 'Ensured', username))
+existing = User.objects.filter(username=username).first()
+if existing is not None:
+    # Never modify an existing account, but do not report success if it
+    # cannot actually be used to log in to /admin/ (name collision with a
+    # regular, staff-less or deactivated user).
+    if existing.is_superuser and existing.is_staff and existing.is_active:
+        print('Superuser %r already exists - leaving it unchanged' % username)
+    else:
+        import sys
+        sys.stderr.write(
+            'ERROR: user %r already exists but is not an active superuser; '
+            'refusing to change it. Pick another DEFAULT_SUPERUSER_USERNAME or '
+            'fix the account, or set CREATE_DEFAULT_SUPERUSER=false.\n' % username)
+        sys.exit(1)
+else:
+    user = User(username=username, email=email, is_staff=True, is_superuser=True, is_active=True)
+    user.set_password(password)
+    user.save()
+    print('Created default superuser %r' % username)
 PYEOF
     fi
 fi
