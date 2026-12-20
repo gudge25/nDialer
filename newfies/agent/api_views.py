@@ -17,7 +17,8 @@ from django.contrib.auth import login
 from agent.models import Agent, AgentProfile
 from agent.serializers import (AgentSerializer, AgentProfileSerializer,
                                AgentPasswordSerializer, AgentSubscriberSerializer)
-from agent.permission import IsOwnerOrReadOnly
+from agent.permission import (IsOwnerOrReadOnly, CanAccessAgent, AdminOnlyCreateDelete,
+                              agent_profiles_for, subscribers_for)
 from rest_framework import viewsets
 # from django.contrib.auth.models import User
 from rest_framework import permissions
@@ -75,9 +76,13 @@ class AgentProfileViewSet(viewsets.ModelViewSet):
     queryset = AgentProfile.objects.filter(user__is_staff=False,
                                            user__is_superuser=False)
     serializer_class = AgentProfileSerializer
-    authentication = (SessionAuthentication, TokenAuthentication, )
-    permissions = (permissions.IsAuthenticated, )
+    authentication_classes = (SessionAuthentication, TokenAuthentication, )
+    permission_classes = (permissions.IsAuthenticated, )
     lookup_field = ('user_id')
+
+    def get_queryset(self):
+        # Only the caller's own profile and, for a manager, their agents'.
+        return agent_profiles_for(self.request.user)
 
 
 class AgentSubscriberViewSet(viewsets.ModelViewSet):
@@ -87,8 +92,13 @@ class AgentSubscriberViewSet(viewsets.ModelViewSet):
     """
     queryset = Subscriber.objects.all()
     serializer_class = AgentSubscriberSerializer
-    permissions = (permissions.IsAuthenticated, )
     authentication_classes = (SessionAuthentication, TokenAuthentication, )
+    # Creating/deleting is admin-only; reads and updates are limited to the
+    # subscribers returned by get_queryset().
+    permission_classes = (permissions.IsAuthenticated, AdminOnlyCreateDelete, )
+
+    def get_queryset(self):
+        return subscribers_for(self.request.user)
 
 
 def get_last_callrequest():
@@ -105,7 +115,9 @@ def get_last_callrequest():
 
 class AgentQueueStatusViewSet(APIView):
     authentication_classes = (SessionAuthentication, TokenAuthentication, )
-    permissions = (permissions.IsAuthenticated, )
+    # The agent_id in the URL must be the caller, the caller's agent, or the
+    # caller must be an admin.
+    permission_classes = (permissions.IsAuthenticated, CanAccessAgent, )
 
     def get(self, request, agent_id=0, format=None):
         error = {}

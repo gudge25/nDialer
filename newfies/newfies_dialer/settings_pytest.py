@@ -33,5 +33,11 @@ CELERY_ALWAYS_EAGER = True
 
 SOUTH_TESTS_MIGRATE = False
 
+# The agent REST API (agent-rest-api/) is routed in urls.py but its apps are
+# disabled in the main settings, so their tables are never created. Install
+# them for tests only so the API's authorization rules are covered
+# (see agent/tests.py).
+INSTALLED_APPS = tuple(INSTALLED_APPS) + ('agent', 'callcenter')
+
 # INSTALLED_APPS += ('django_nose', )
 # TEST_RUNNER = 'django_nose.run_tests'
