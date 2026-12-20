@@ -52,6 +52,9 @@ class AgentProfileSerializer(serializers.ModelSerializer):
         """filter content_type field"""
         fields = super(AgentProfileSerializer, self).get_fields(*args, **kwargs)
         fields['user'].queryset = Agent.objects.filter(is_staff=False, is_superuser=False)
+        if self.object is not None:
+            # A profile can't be re-pointed at another account once it exists.
+            fields['user'].read_only = True
         return fields
 
 # # Serializers
@@ -112,12 +115,6 @@ class AgentSubscriberSerializer(serializers.HyperlinkedModelSerializer):
 
     class Meta:
         model = Subscriber
-        fields = ('id', 'status', 'disposition',
-                  'collected_data', 'agent')
-
-    def get_fields(self, *args, **kwargs):
-        """filter content_type field"""
-        fields = super(AgentSubscriberSerializer, self).get_fields(*args, **kwargs)
-        fields['agent'].queryset = Agent.objects.filter(is_staff=False,
-                                                        is_superuser=False)
-        return fields
+        # Subscriber has no ``agent`` field (it is commented out in the
+        # model), so listing it here made every request fail with a KeyError.
+        fields = ('id', 'status', 'disposition', 'collected_data')
