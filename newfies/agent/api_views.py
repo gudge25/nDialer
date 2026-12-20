@@ -18,7 +18,8 @@ from agent.models import Agent, AgentProfile
 from agent.serializers import (AgentSerializer, AgentProfileSerializer,
                                AgentPasswordSerializer, AgentSubscriberSerializer)
 from agent.permission import (IsOwnerOrReadOnly, CanAccessAgent, AdminOnlyCreateDelete,
-                              agent_profiles_for, subscribers_for)
+                              ReadOnlyUnlessAdmin, agents_for, agent_profiles_for,
+                              subscribers_for)
 from rest_framework import viewsets
 # from django.contrib.auth.models import User
 from rest_framework import permissions
@@ -53,7 +54,12 @@ class AgentViewSet(viewsets.ModelViewSet):
     queryset = Agent.objects.filter(is_staff=False, is_superuser=False)
     serializer_class = AgentSerializer
     authentication_classes = (SessionAuthentication, TokenAuthentication, )
-    permission_classes = (permissions.IsAuthenticated, )
+    # Reads are limited to the caller's own account (and a manager's agents);
+    # changing accounts, notably their groups, is reserved to admins.
+    permission_classes = (permissions.IsAuthenticated, ReadOnlyUnlessAdmin, )
+
+    def get_queryset(self):
+        return agents_for(self.request.user)
 
 
 class AgentPasswordViewSet(viewsets.ModelViewSet):
@@ -67,6 +73,11 @@ class AgentPasswordViewSet(viewsets.ModelViewSet):
     queryset = Agent.objects.all()
     serializer_class = AgentPasswordSerializer
 
+    def get_queryset(self):
+        # Staff accounts stay listed (an admin can change their own password
+        # here); IsOwnerOrReadOnly still limits writes to the account itself.
+        return agents_for(self.request.user, include_staff=True)
+
 
 class AgentProfileViewSet(viewsets.ModelViewSet):
 
@@ -77,7 +88,9 @@ class AgentProfileViewSet(viewsets.ModelViewSet):
                                            user__is_superuser=False)
     serializer_class = AgentProfileSerializer
     authentication_classes = (SessionAuthentication, TokenAuthentication, )
-    permission_classes = (permissions.IsAuthenticated, )
+    # Creating/deleting profiles is admin-only; updates only reach the
+    # profiles returned by get_queryset().
+    permission_classes = (permissions.IsAuthenticated, AdminOnlyCreateDelete, )
     lookup_field = ('user_id')
 
     def get_queryset(self):

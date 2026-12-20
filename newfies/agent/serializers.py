@@ -52,6 +52,9 @@ class AgentProfileSerializer(serializers.ModelSerializer):
         """filter content_type field"""
         fields = super(AgentProfileSerializer, self).get_fields(*args, **kwargs)
         fields['user'].queryset = Agent.objects.filter(is_staff=False, is_superuser=False)
+        if self.object is not None:
+            # A profile can't be re-pointed at another account once it exists.
+            fields['user'].read_only = True
         return fields
 
 # # Serializers

@@ -14,7 +14,7 @@
 from django.db.models import Q
 from rest_framework import permissions
 
-from agent.models import AgentProfile
+from agent.models import Agent, AgentProfile
 from dialer_campaign.models import Subscriber
 from dialer_cdr.models import Callrequest
 
@@ -68,19 +68,35 @@ def agent_profiles_for(user):
     return qs.filter(Q(user_id=user.id) | Q(manager_id=user.id))
 
 
+def agents_for(user, include_staff=False):
+    """Agent accounts ``user`` is allowed to see: themself and, for a manager,
+    the agents that belong to them. Admins see every account (staff accounts
+    only when ``include_staff`` is set)."""
+    qs = Agent.objects.all()
+    if not include_staff:
+        qs = qs.filter(is_staff=False, is_superuser=False)
+    if is_admin_user(user):
+        return qs
+    own_agents = AgentProfile.objects.filter(manager_id=user.id).values('user_id')
+    return qs.filter(Q(id=user.id) | Q(id__in=own_agents))
+
+
 def subscribers_for(user):
     """Subscribers ``user`` is allowed to see.
 
     * admins: all of them
     * a manager (campaign owner): the subscribers of their own campaigns
-    * an agent: the subscribers of the calls currently routed to them
+    * an agent: every subscriber whose call has been routed to them. History
+      is kept on purpose, so an agent can still record a disposition after
+      the call has ended.
     """
     qs = Subscriber.objects.all()
     if is_admin_user(user):
         return qs
     routed_to_agent = Callrequest.objects.filter(
-        callrequest_callagent__agent__user_id=user.id).values_list('subscriber_id', flat=True)
-    return qs.filter(Q(campaign__user_id=user.id) | Q(id__in=list(routed_to_agent)))
+        callrequest_callagent__agent__user_id=user.id,
+        subscriber__isnull=False).values('subscriber_id')
+    return qs.filter(Q(campaign__user_id=user.id) | Q(id__in=routed_to_agent))
 
 
 class CanAccessAgent(permissions.BasePermission):
@@ -101,3 +117,13 @@ class AdminOnlyCreateDelete(permissions.BasePermission):
         if request.method in ('POST', 'DELETE'):
             return is_admin_user(request.user)
         return True
+
+
+class ReadOnlyUnlessAdmin(permissions.BasePermission):
+
+    """Everybody who is logged in may read; only admins may change anything."""
+
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return is_admin_user(request.user)

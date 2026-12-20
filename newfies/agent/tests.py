@@ -169,3 +169,46 @@ class AgentApiAuthorizationTest(TestCase):
             response = self.get(username, 'agents-profile/')
             self.assertEqual(response.status_code, 200, username)
             self.assertEqual({row['user'] for row in _results(response)}, user_ids, username)
+
+    def test_profile_write_paths_are_restricted(self):
+        """Only admins create/delete profiles; nobody can re-point one."""
+        url = API + 'agents-profile/%d/' % self.agent_a.pk
+        spare = User.objects.create_user('spare', 's@example.com', self.pw)
+
+        for username in ('manager', 'agent_a', 'outsider'):
+            self.client.logout()
+            self.assertTrue(self.client.login(username=username, password=self.pw))
+            response = self.client.post(API + 'agents-profile/', json.dumps({'user': spare.pk, 'status': 1}),
+                                        content_type='application/json', **JSON)
+            self.assertEqual(response.status_code, 403, username)
+            self.assertEqual(self.client.delete(url, **JSON).status_code, 403, username)
+        self.assertFalse(AgentProfile.objects.filter(user=spare).exists())
+        self.assertTrue(AgentProfile.objects.filter(user=self.agent_a).exists())
+
+        # The agent may update their own profile but cannot hand it to another user.
+        self.client.logout()
+        self.assertTrue(self.client.login(username='agent_a', password=self.pw))
+        self.client.patch(url, json.dumps({'user': spare.pk}),
+                          content_type='application/json', **JSON)
+        self.assertEqual(AgentProfile.objects.get(pk=self.profile_a.pk).user_id, self.agent_a.pk)
+
+        # Another tenant's profile is invisible.
+        self.client.logout()
+        self.assertTrue(self.client.login(username='agent_b', password=self.pw))
+        self.assertEqual(self.client.get(url, **JSON).status_code, 404)
+
+    def test_put_cannot_create_or_overwrite_subscribers_for_non_admins(self):
+        """DRF 2.x treats PUT on an unknown id as a create; it must stay admin-only."""
+        for username in ('manager', 'caluser', 'agent_b', 'outsider'):
+            self.client.logout()
+            self.assertTrue(self.client.login(username=username, password=self.pw))
+            for pk in (self.sub_a.pk, 987654):
+                if username == 'manager' and pk == self.sub_a.pk:
+                    continue  # the owner may update their own subscriber
+                response = self.client.put(API + 'agent-subscriber/%d/' % pk,
+                                           json.dumps({'status': 1, 'disposition': 7}),
+                                           content_type='application/json', **JSON)
+                self.assertIn(response.status_code, (403, 404), (username, pk))
+        self.assertFalse(Subscriber.objects.filter(pk=987654).exists())
+        self.assertIsNone(Subscriber.objects.get(pk=self.sub_a.pk).disposition)
+        self.assertEqual(Subscriber.objects.get(pk=self.sub_a.pk).campaign_id, 1)
