@@ -33,18 +33,11 @@ This allows bridge-network application containers to reach the host-networked Fr
 
 Recommended action: use a strong unique `ESL_SECRET`, restrict TCP 8021 to trusted source addresses at the host firewall, and avoid exposing it to the public Internet. Consider a private interface or a more isolated network design.
 
-### 3. Default administrator credentials
+### 3. Default administrator credentials (mitigated)
 
-`.env.example` contains:
+Previously the entrypoint created or reset an `admin` superuser with the public password `admin123` when `CREATE_DEFAULT_SUPERUSER` was on (the default) and no password was set, and it re-applied that password on every start.
 
-```dotenv
-DEFAULT_SUPERUSER_USERNAME=admin
-DEFAULT_SUPERUSER_PASSWORD=admin123
-```
-
-The entrypoint creates or updates this account on startup when enabled. Leaving these values unchanged would create an immediate administrative compromise.
-
-Recommended action: require strong, generated secrets during deployment, disable automatic account creation after bootstrap, and never commit the real `.env` file.
+Now the bootstrap is off by default (`CREATE_DEFAULT_SUPERUSER=false`). When enabled it requires `DEFAULT_SUPERUSER_PASSWORD` (12+ characters, not a well-known value) or the container refuses to start, and an existing account is never modified. After the first start, set `CREATE_DEFAULT_SUPERUSER=false` again and remove the password from `.env`. Never commit the real `.env` file.
 
 ### 3a. FreeSWITCH stock SIP users and default password
 

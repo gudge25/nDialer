@@ -103,6 +103,7 @@ RUN { \
 COPY newfies/ /usr/share/newfies/
 COPY docker/settings_docker.py /usr/share/newfies/newfies_dialer/settings_docker.py
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY docker/superuser_env.sh /usr/local/bin/superuser_env.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 RUN mkdir -p /usr/share/newfies/static /usr/share/newfies/usermedia
