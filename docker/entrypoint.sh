@@ -80,8 +80,20 @@ email = os.environ['DEFAULT_SUPERUSER_EMAIL']
 # has no UserProfile/DialerSetting, since it isn't meant to use the
 # customer-facing frontend as a tenant. Seeing the "settings are not
 # configured properly" banner there is expected, not a bug.
-if User.objects.filter(username=username).exists():
-    print('Superuser %r already exists - leaving it unchanged' % username)
+existing = User.objects.filter(username=username).first()
+if existing is not None:
+    # Never modify an existing account, but do not report success if it
+    # cannot actually be used to log in to /admin/ (name collision with a
+    # regular, staff-less or deactivated user).
+    if existing.is_superuser and existing.is_staff and existing.is_active:
+        print('Superuser %r already exists - leaving it unchanged' % username)
+    else:
+        import sys
+        sys.stderr.write(
+            'ERROR: user %r already exists but is not an active superuser; '
+            'refusing to change it. Pick another DEFAULT_SUPERUSER_USERNAME or '
+            'fix the account, or set CREATE_DEFAULT_SUPERUSER=false.\n' % username)
+        sys.exit(1)
 else:
     user = User(username=username, email=email, is_staff=True, is_superuser=True, is_active=True)
     user.set_password(password)
